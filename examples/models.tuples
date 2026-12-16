@@ -1,0 +1,16 @@
+user:1042 member role:lead
+role:lead#member member role:reviewer
+user:1042 member role:writer
+user:2087 member role:reviewer
+user:2087 member role:writer
+user:3010 member role:reviewer
+user:4110 member role:writer
+role:reviewer#member approver doc:plan
+role:writer#member publisher doc:plan
+user:1042 member group:staff
+user:2087 member group:staff
+user:3010 member group:staff
+group:staff#member member group:division
+group:division#member viewer folder:work
+folder:work parent doc:plan
+user:2087 blocked doc:plan

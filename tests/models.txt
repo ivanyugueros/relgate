@@ -1,0 +1,29 @@
+// Request | attributes | decision | permits | forbids | error
+// RBAC. Direct, inherited, wrong role, resource scope and untrusted role claim.
+user:3010 approve doc:plan||allow|approve_by_role||
+user:1042 approve doc:plan||allow|approve_by_role||
+user:4110 approve doc:plan||deny|||
+user:1042 approve doc:other||deny|||
+user:3901 approve doc:plan|principal.role=reviewer|deny|||
+user:2087 approve doc:plan||deny|approve_by_role|blocked|
+// ABAC. A user with no relationships can export with sufficient clearance and MFA.
+user:3901 export doc:plan|principal.clearance=3 resource.classification=3 context.mfa=true|allow|export_by_attributes||
+user:3901 export doc:plan|principal.clearance=2 resource.classification=3 context.mfa=true|deny|||
+user:3901 export doc:plan|principal.clearance=4 resource.classification=3 context.mfa=false|deny|||
+user:3901 export doc:plan|principal.clearance=3 context.mfa=true|deny|||missing attribute
+user:3901 export doc:plan|principal.clearance=03 resource.classification=3 context.mfa=true|deny|||invalid attribute
+user:2087 export doc:plan|principal.clearance=3 resource.classification=3 context.mfa=true|deny|export_by_attributes|blocked|
+// ReBAC. Nested group and parent inheritance.
+user:1042 read doc:plan||allow|read_by_relationship||
+user:4110 read doc:plan||deny|||
+user:1042 read doc:other||deny|||
+user:2087 read doc:plan||deny|read_by_relationship|blocked|
+// Composition. Drop one requirement at a time and verify forbid precedence.
+user:1042 publish doc:plan|context.mfa=true|allow|publish_combined||
+user:3010 publish doc:plan|context.mfa=true|deny|||
+user:4110 publish doc:plan|context.mfa=true|deny|||
+user:1042 publish doc:plan|context.mfa=false|deny|||
+user:1042 publish doc:plan||deny|||missing attribute
+user:1042 publish doc:plan|context.mfa=yes|deny|||invalid attribute
+user:2087 publish doc:plan|context.mfa=true|deny|publish_combined|blocked|
+user:1042 delete doc:plan|context.mfa=true|deny|||invalid request

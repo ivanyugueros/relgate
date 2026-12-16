@@ -1,6 +1,6 @@
 # Relgate roadmap
 
-Relgate combines relationship checks and attribute conditions in one policy language. Rust, Go and the JVM evaluate policies locally. Java and Kotlin share the JVM engine.
+Relgate requires [RBAC, ABAC and ReBAC](SPEC.md#required-authorization-models) in every engine, separately and in combination. Rust, Go and the JVM evaluate policies locally. Java and Kotlin share the JVM engine.
 
 **Current status · 0.2 development** — The initial scope of phases 1–8 is on `main`. Verified builds publish the service image to GitHub Container Registry. Independent security review, public SDK releases and a live Kubernetes rollout remain open.
 
@@ -82,6 +82,7 @@ Follow the [security guidance](SECURITY.md) before relying on Relgate for sensit
 
 Development builds and public package releases have separate approval paths.
 
+- [ ] Confirm `make models` passes for roles, attributes, relationships and combined decisions on every engine. Review changes to role inheritance, explicit blocks and revocation.
 - [ ] Run the [contribution checks](CONTRIBUTING.md) from a clean checkout, including the full migration comparison. Review compatibility and document any changes to policy or snapshot semantics.
 - [ ] Assign maintainers for each registry, signing credentials and release approval. Verify each package from a clean consumer project before public distribution.
 - [ ] **Rust** — Run `cd rust && cargo package --locked`. Run the full repository tests separately because shared fixtures live outside the crate.

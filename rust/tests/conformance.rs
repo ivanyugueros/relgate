@@ -7,7 +7,12 @@ fn conformance() {
             continue;
         }
         let w: Vec<_> = line.split('|').collect();
-        let got = match Engine::compile(&w[0].replace(';', "\n"), &w[1].replace(';', "\n")) {
+        let compiled = if let Some(doc) = w[0].strip_prefix("json:") {
+            Engine::compile_json(doc)
+        } else {
+            Engine::compile(&w[0].replace(';', "\n"), &w[1].replace(';', "\n"))
+        };
+        let got = match compiled {
             Err(e) => format!("reject|||{e}"),
             Ok(engine) => {
                 let q: Vec<_> = w[2].split_whitespace().collect();
@@ -19,6 +24,12 @@ fn conformance() {
                     })
                     .collect();
                 let d = engine.check(q[0], q[1], q[2], &attrs);
+                assert_eq!(
+                    d,
+                    engine.explain(q[0], q[1], q[2], &attrs).decision,
+                    "line {}",
+                    i + 1
+                );
                 format!(
                     "{}|{}|{}|{}",
                     if d.allowed { "allow" } else { "deny" },
