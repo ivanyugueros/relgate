@@ -74,3 +74,11 @@ Send the same bearer header as for checks over a private TLS proxy or mesh. A su
 Compare each replica with a trusted instance loaded from the approved snapshot using the same key. Also probe the expected decisions and check the image digest. IDs have no ordering and cannot prove freshness, engine equivalence or the snapshot used by an earlier call. Rotating the revision key requires restarting replicas and establishing a new reference. Rotating just the bearer token preserves the ID.
 
 Run `go test -race -run TestReplicaRevocation .` from this directory to rehearse divergent grants, failed reload, recovery and a replacement with a rotated token against isolated in-memory HTTPS servers. See the [cluster drill](../deploy/README.md#isolated-cluster-drill) for checks requiring a real cluster.
+
+## Pin decisions to an approved snapshot
+
+For both single and batch checks, set HTTP header `X-Relgate-Revision` or gRPC metadata `x-relgate-revision` to the approved 64-character lowercase hex snapshot ID. Distribute that value from the trusted publisher. Strip user-supplied values at the backend. Never obtain a fallback ID from the replica handling a failed check.
+
+Set `RELGATE_EXPECTED_REVISION` alongside `RELGATE_REVISION_KEY` to require this header on every decision. The service refuses startup on an unexpected snapshot. A mismatched reload disables readiness and new checks. A missing required ID, a duplicate ID or a mismatch returns HTTP 503 or gRPC Unavailable without decisions. Without a configured pin, legacy clients can omit the header. A supplied ID is always enforced, even if the server has no revision key.
+
+The comparison uses the exact immutable snapshot evaluated by the request. A stale server and a stale caller can still agree on an old ID. Drain affected traffic and in-flight work, distribute the new ID to every trusted caller, replace the pinned replicas and verify the denied and unaffected probes before resuming. Never retry without the pin. Pinning does not cancel in-flight calls or synchronize replicas automatically.

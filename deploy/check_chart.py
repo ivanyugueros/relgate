@@ -10,13 +10,13 @@ CHART = str(Path(__file__).resolve().parent / "chart")
 IMAGE = "ghcr.io/ivanyugueros/relgate@sha256:" + "a" * 64
 
 
-def render(*args, reject=False):
+def render(*args, reject=None):
     result = subprocess.run(
         ["helm", "template", "relgate", CHART, "--namespace", "isolated", *args],
         capture_output=True, text=True,
     )
     if reject:
-        assert result.returncode and "requireDigest needs an image" in result.stderr, result
+        assert result.returncode and reject in result.stderr, result
         return
     if result.returncode:
         raise RuntimeError(result.stderr)
@@ -42,10 +42,12 @@ def check(resources, custom):
         "name": "token-v2" if custom else "relgate-token", "key": "token"
     }
     if custom:
+        assert env["RELGATE_EXPECTED_REVISION"]["value"] == "b" * 64
         assert env["RELGATE_REVISION_KEY"]["valueFrom"]["secretKeyRef"] == {
             "name": "revision-v1", "key": "key"
         }
     else:
+        assert "RELGATE_EXPECTED_REVISION" not in env
         assert "RELGATE_REVISION_KEY" not in env
     assert pod["automountServiceAccountToken"] is False
     assert pod["securityContext"]["runAsNonRoot"] is True
@@ -70,9 +72,11 @@ if __name__ == "__main__":
         raise RuntimeError("Run with Python assertions enabled")
     subprocess.run(["helm", "lint", "--strict", CHART], check=True)
     check(render(), False)
-    check(render("--set", "requireDigest=true,replicas=3",
+    check(render("--set-string", "expectedRevision=" + "b" * 64, "--set", "requireDigest=true,replicas=3",
                  "--set-string", f"image={IMAGE},imagePullSecret=registry,clientLabel=probe",
                  "--set-string", "revisionKeySecret=revision-v1,policyConfigMap=policy-v2,tokenSecret=token-v2"), True)
     for invalid in ("relgate:main", IMAGE[:-1], IMAGE + "0", IMAGE.replace("sha256", "sha1")):
-        render("--set", "requireDigest=true", "--set-string", f"image={invalid}", reject=True)
+        render("--set", "requireDigest=true", "--set-string", f"image={invalid}", reject="requireDigest needs an image")
+    for settings in ("expectedRevision=" + "b" * 64, "expectedRevision=bad,revisionKeySecret=k"):
+        render("--set-string", settings, reject="expectedRevision needs")
     print("Default, pinned, and rejected Helm renders passed")
