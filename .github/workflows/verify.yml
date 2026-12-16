@@ -63,7 +63,7 @@ jobs:
           go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
           cd service
           govulncheck ./...
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: relgate-linux-amd64
           path: |
@@ -75,7 +75,7 @@ jobs:
       - name: Save verified service image
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: docker save relgate:0.2.0 | gzip > build/image.tar.gz
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         with:
           name: service-image
