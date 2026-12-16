@@ -1,5 +1,6 @@
 """Generate the README charts from committed CSVs using only Python's standard library."""
 import csv
+import json
 from collections import defaultdict
 from decimal import Decimal
 from pathlib import Path
@@ -7,8 +8,11 @@ from statistics import median
 
 HERE = Path(__file__).resolve().parent
 ASSETS = HERE.parent / "docs" / "assets"
-INK, MUTED = "#161616", "#515151"
-YELLOW = "#ffda00"
+TOKENS = json.loads((HERE.parent / "design/tokens.json").read_text())
+DAY = {t["name"]: t["value"]["light"] if isinstance(t["value"], dict) else t["value"]
+       for t in TOKENS["color"]["tokens"]}
+INK, MUTED = DAY["ink"], DAY["ink-soft"]
+YELLOW = DAY["yellow"]
 
 
 def label(x, y, value, size=16, color=INK, anchor="start", weight=400):
@@ -17,7 +21,7 @@ def label(x, y, value, size=16, color=INK, anchor="start", weight=400):
 
 
 RUNTIMES = ("Rust", "Go", "JVM")
-COLORS = {"On demand": INK, "Prepared": YELLOW, "Cedar": "#858585", "OpenFGA": "url(#stripe)"}
+COLORS = {"On demand": INK, "Prepared": YELLOW, "Cedar": DAY["line-strong"], "OpenFGA": "url(#stripe)"}
 
 
 def chart(name, title, subtitle, panels):
@@ -64,7 +68,7 @@ def chart(name, title, subtitle, panels):
             y = base - k * 67
             tick = maximum * k / 2
             svg.append(label(76, y+5, f"{tick:,g}", 14, MUTED, "end"))
-            color = "#777" if k == 0 else "#deded9"
+            color = DAY["line-strong"] if k == 0 else DAY["line"]
             svg.append(f'<path d="M88 {y}H854" stroke="{color}"/>')
 
         svg.append(f'<path d="M88 {base}V{top}m-5 6 5-6 5 6" fill="none" '
