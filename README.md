@@ -1,22 +1,58 @@
-# Relgate
+<p align="center">
+  <img src="docs/assets/relgate.svg" width="104" height="104" alt="">
+</p>
+<h1 align="center">Relgate</h1>
+<p align="center">
+  <strong>One authorization policy for Rust, Go, Java and Kotlin.</strong><br>
+  Combine relationships, resource attributes and request context in a local access check.
+</p>
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="SPEC.md">Language guide</a> ·
+  <a href="#embed">SDK examples</a> ·
+  <a href="bench/README.md">Benchmarks</a> ·
+  <a href="service/README.md">Service</a> ·
+  <a href="LICENSE">MIT license</a>
+</p>
 
-Relgate is an MIT-licensed, embedded authorization engine for Rust, Go and the JVM (Java and Kotlin). All three engines accept the same policy language and make decisions locally. They require no service, foreign function interface or network calls at runtime. JSON loading uses Serde in Rust, the Go standard library, and Jackson Core on the JVM.
+## Who can read the plan?
 
-**Write policies by hand in [Relgate syntax](examples/docs.rg).** Each rule fits on one line, comments explain intent, and [relationship data](examples/docs.tuples) can change independently. For generated configurations or schema-aware tooling, use a [JSON snapshot](examples/docs.json) with the [JSON Schema](relgate.schema.json). Both formats compile to the same engine. The [typed policy syntax](SPEC.md#typed-policies) is available in text policies only.
+Alice and Bob both passed MFA and belong to the document’s tenant. Alice can view the plan through her group and its access to the parent folder. Bob can edit the plan, but an explicit block overrides his permit.
 
-[Benchmarks against Cedar and OpenFGA](bench/README.md) measure checks after compilation. They do not measure format parsing speed.
+![Alice inherits access to Plan through Staff and Work. Bob is an editor, but the block denies access.](docs/assets/decision.svg)
 
-## Try it
-
-Run `make test` with Make, curl, sha256sum, Rust 1.85+ and Cargo, Go 1.20+, a JDK 17+ and Kotlin/JVM on your PATH. Individual targets are `make rust`, `make go`, `make jvm` and `make kotlin`. The JVM targets build `build/relgate.jar`. The first build downloads dependencies. The [Kotlin example](examples/Check.kt) verifies that both formats return identical decisions for Alice and Bob.
+The [policy](examples/docs.rg) describes how access flows. The [tuples](examples/docs.tuples) record who belongs to each group and which resources they can access.
 
 ```text
-// Editors can read. A document inherits viewers from its folder.
 derive doc viewer editor
 derive doc viewer viewer from parent
 permit read_docs read doc when rel viewer and principal.tenant == resource.tenant and context.mfa == true
 forbid blocked * doc when rel blocked
 ```
+
+## Quick start
+
+From the repository root, use Go 1.20+ and Make to build the CLI and check Alice’s request against the [JSON snapshot](examples/docs.json).
+
+```sh
+make cli
+build/bin/relgate check -json examples/docs.json \
+  user:alice read doc:plan \
+  principal.tenant=x resource.tenant=x context.mfa=true
+```
+
+Replace `user:alice` with `user:bob` to see why the final decision matters.
+
+| Principal | Matched permits | Matched forbids | Decision | Exit code |
+| --- | --- | --- | --- | ---: |
+| `user:alice` | `read_docs` | None | **Allow** | 0 |
+| `user:bob` | `read_docs` | `blocked` | **Deny** | 1 |
+
+> [!IMPORTANT]
+> Enforce the final allowed flag. A permit can match a denied request. Supply attributes from trusted sources in your application and deny access on errors (CLI exit code 2).
+
+<details>
+<summary><strong>View the relationship tuples</strong></summary>
 
 The tuple file lists the subject, relation and object for each grant.
 
@@ -28,29 +64,46 @@ user:bob editor doc:plan
 user:bob blocked doc:plan
 ```
 
-Alice can read the plan through her group and the parent folder when her tenant matches and MFA is verified. Bob qualifies as a viewer through his editor grant. His blocked relationship overrides that permit.
+</details>
 
-## Typed example and CLI
+<details>
+<summary><strong>Validate, test and explain a typed policy</strong></summary>
 
-Run `make cli` and try these commands from the repository root.
+The [typed example](examples/typed.rg) declares allowed relations and attribute types. Tests pair each request with its expected outcome. Formatting prints to stdout.
 
 ```sh
 build/bin/relgate validate -policy examples/typed.rg -tuples examples/docs.tuples
 build/bin/relgate test -policy examples/typed.rg -tuples examples/docs.tuples examples/typed.tests
-build/bin/relgate explain -policy examples/typed.rg -tuples examples/docs.tuples user:alice read doc:plan principal.tenant=x resource.tenant=x context.mfa=true context.now=10 resource.expires=20
-build/bin/relgate check -json examples/docs.json user:alice read doc:plan principal.tenant=x resource.tenant=x context.mfa=true
+build/bin/relgate explain -policy examples/typed.rg -tuples examples/docs.tuples \
+  user:alice read doc:plan principal.tenant=x resource.tenant=x \
+  context.mfa=true context.now=10 resource.expires=20
 build/bin/relgate fmt -policy examples/typed.rg
 ```
 
-The check and explain commands exit 0 on allow, 1 on policy denial and 2 on error. Test files contain one expected outcome and request per line. Formatting prints to stdout. Attributes in these local examples are test data.
+</details>
+
+<details>
+<summary><strong>Run the offline playground or install the VS Code extension</strong></summary>
 
 Run `make playground` with Go 1.24+ and Python 3, then open `build/playground.html` offline. It embeds the Go engine compiled to WebAssembly. Edit rules, tuples and attributes to inspect the decision. For VS Code, install the VSIX built from [editors/vscode](editors/vscode) for highlighting and snippet completion.
 
+</details>
+
+<details>
+<summary><strong>Build and test all three engines</strong></summary>
+
+Run `make test` with Make, curl, sha256sum, Rust 1.85+ and Cargo, Go 1.20+, a JDK 17+ and Kotlin/JVM on your PATH. Individual targets are `make rust`, `make go`, `make jvm` and `make kotlin`. The JVM targets build `build/relgate.jar`. The first build downloads dependencies. The [Kotlin example](examples/Check.kt) verifies that both formats return identical decisions for Alice and Bob.
+
+</details>
+
 ## Embed
 
-Compile once per immutable snapshot. The examples below assume the application has loaded the policy and tuple files into strings called `policy` and `tuples`. Populate attributes from trusted sources, including authenticated session state. Enforce the returned allowed flag. Matching rule IDs are diagnostics and can include permits on denied requests.
+Each native engine evaluates policies in process without network calls. Compile the [policy](examples/docs.rg) and [tuple file](examples/docs.tuples) once per snapshot. The examples below use their contents as the strings `policy` and `tuples`.
 
-**Rust** · Add `relgate = { path = "../relgate/rust" }` under dependencies, adjusting the path as needed.
+<details>
+<summary><strong>Rust</strong></summary>
+
+Add `relgate = { path = "../relgate/rust" }` under dependencies, adjusting the path as needed.
 
 ```rust
 let engine = relgate::Engine::compile(&policy, &tuples).expect("invalid snapshot");
@@ -63,7 +116,12 @@ let decision = engine.check("user:alice", "read", "doc:plan", &attrs);
 assert!(decision.allowed);
 ```
 
-**Go** · For local use, add `require github.com/ivanyugueros/relgate/go v0.0.0` and `replace github.com/ivanyugueros/relgate/go => ../relgate/go` to go.mod and import `"github.com/ivanyugueros/relgate/go"`.
+</details>
+
+<details>
+<summary><strong>Go</strong></summary>
+
+For local use, add `require github.com/ivanyugueros/relgate/go v0.0.0` and `replace github.com/ivanyugueros/relgate/go => ../relgate/go` to go.mod and import `"github.com/ivanyugueros/relgate/go"`.
 
 ```go
 engine, err := relgate.Compile(policy, tuples)
@@ -74,7 +132,12 @@ decision := engine.Check("user:alice", "read", "doc:plan", map[string]string{
 return decision.Allowed, nil
 ```
 
-**Java** · Put both `build/relgate.jar` and `build/jackson-core-2.20.1.jar` on the classpath. Kotlin uses the same public methods.
+</details>
+
+<details>
+<summary><strong>Java and Kotlin</strong></summary>
+
+Put both `build/relgate.jar` and `build/jackson-core-2.20.1.jar` on the classpath. Kotlin uses the same public methods.
 
 ```java
 var engine = relgate.Engine.compile(policy, tuples);
@@ -83,19 +146,49 @@ var decision = engine.check("user:alice", "read", "doc:plan", java.util.Map.of(
 return decision.allowed();
 ```
 
+See the [runnable Kotlin example](examples/Check.kt) for both text and JSON policies.
+
+</details>
+
+### Choose a policy format
+
+| Format | Best for | Example |
+| --- | --- | --- |
+| Relgate text | Handwritten rules, comments, [typed declarations](SPEC.md#typed-policies) and separate tuple updates | [Policy](examples/docs.rg) · [Tuples](examples/docs.tuples) |
+| JSON v1 | Generated snapshots, API payloads and [JSON Schema](relgate.schema.json) validation | [Snapshot](examples/docs.json) |
+
+Both formats compile to the same engine. Typed declarations require text. JSON loading uses Serde in Rust, the Go standard library and Jackson Core on the JVM.
+
+<details>
+<summary><strong>Load a JSON snapshot</strong></summary>
+
+Pass the JSON string to Rust `Engine::compile_json`, Go `relgate.CompileJSON`, or Java/Kotlin `Engine.compileJson`. Each rule requires a `when` array. An empty array makes the rule unconditional within its scope.
+
+</details>
+
 ## Updating and explaining decisions
 
-Use Rust `Store::new`, Go `NewStore` or Java `new Engine.Store(engine)` to hold an engine. The store exposes snapshot, replace and update operations (capitalized in Go). Update takes two tuple texts and removes grants before adding grants. It validates the complete change before publication. Duplicate adds and absent removals are idempotent. Readers holding old snapshots continue seeing them, so get a fresh snapshot for each request. Updates copy only the affected partitions of a 256-part relationship index and share untouched subject lists and policy data.
+Use Rust `Store::new`, Go `NewStore` or Java `new Engine.Store(engine)` to hold an engine.
+
+- **Read** a fresh snapshot for each request. Readers holding an older snapshot keep its grants.
+- **Update** relationships by passing removals and additions as two tuple texts. The store applies removals first and validates the whole change before publication. Duplicate adds and absent removals are idempotent.
+- **Replace** the entire snapshot when changing policies.
+- **Explain** a check with `explain` (Go `Explain`) to inspect rule and condition outcomes. Protect traces because they can reveal sensitive policy details.
+
+<details>
+<summary><strong>Tune reads, writes and Rust worker capacity</strong></summary>
+
+Updates copy only the affected partitions of a 256-part relationship index and share untouched subject lists and policy data.
 
 For a frequently checked object, add `prepare doc:plan viewer 100000` before the first rule or derivation. This builds a membership index for that specific lookup. The last number limits traversal work per index. Larger graphs fall back to ordinary traversal. Each update rebuilds all requested indexes before publication, including changes to nested groups. [Measure the write cost](bench/README.md#revocations-and-queued-checks) before enabling this on frequently updated data.
 
 Rust applications can create `relgate::pool::CheckPool::new(Arc::new(store), 4, 128)` for four workers and 128 waiting jobs. Pass a `pool::Request` to `try_submit` and use `recv_timeout` on the returned receiver. Deny on overload, disconnection or timeout. Each job takes its snapshot when a worker starts it. An in-flight check can finish on the previous snapshot. Dropping the pool drains accepted jobs and joins workers.
 
-Call `explain` (Go `Explain`) with the same arguments as check for rule and condition outcomes. Never grant access based on a single rule in a trace. Explanations can reveal sensitive policy details.
+</details>
 
-## JSON for integrations
+## Performance
 
-Use the [JSON snapshot](examples/docs.json) when a program generates policies, an editor validates fields, or an API needs a single document. Pass the JSON string to Rust `Engine::compile_json`, Go `relgate.CompileJSON`, or Java/Kotlin `Engine.compileJson`. Each rule requires a `when` array. An empty array makes the rule unconditional within its scope.
+[Compare Relgate with Cedar and OpenFGA](bench/README.md) on direct grants, one group and 50 nested groups. The benchmark times checks after compilation. The [revocation measurements](bench/README.md#revocations-and-queued-checks) show how preparing a frequently checked relation shifts work from reads to updates.
 
 ## Mapping existing systems
 
@@ -104,7 +197,7 @@ Use the [JSON snapshot](examples/docs.json) when a program generates policies, a
 | OpenFGA tuple with user `group:staff#member`, relation `viewer`, object `folder:work` | `{"user":"group:staff#member","relation":"viewer","object":"folder:work"}` |
 | OpenFGA computed userset or tuple-to-userset | A derivation with a target on the same object or a `from` link to another object |
 | Cedar principal, action and resource | The importer maps `User::"alice"`, `Action::"read"`, `Doc::"plan"` to `User:alice`, `read`, `Doc:plan` |
-| Cedar conditions and effects | Flat string comparisons and relationship tests in permit and forbid rules |
+| Cedar permit and forbid | Matching forbids override permits. Rewrite conditions manually. |
 
 Run `make cli` and try the [migration fixtures](examples/migration).
 
