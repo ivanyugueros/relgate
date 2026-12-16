@@ -1,0 +1,24 @@
+{
+  "name": "Relgate Dark",
+  "type": "dark",
+  "tokenColors": [
+    {
+      "scope": "keyword.control.relgate",
+      "settings": {
+        "fontStyle": "bold"
+      }
+    },
+    {
+      "scope": "entity.name.function.relation.relgate",
+      "settings": {
+        "fontStyle": "underline"
+      }
+    },
+    {
+      "scope": "variable.other.relgate",
+      "settings": {
+        "foreground": "#ffda00"
+      }
+    }
+  ]
+}

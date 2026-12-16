@@ -1,10 +1,29 @@
 {
   "scopeName": "source.relgate",
   "patterns": [
-    {"name":"comment.line.double-slash.relgate","match":"^\\s*//.*$"},
-    {"name":"keyword.control.relgate","match":"\\b(permit|forbid|when|and|or|derive|from|rel|in|notin)\\b"},
-    {"name":"storage.type.relgate","match":"\\b(schema|prepare|computed|relation|tenant|field|limit|bool|time|int|string)\\b"},
-    {"name":"variable.other.relgate","match":"\\b(principal|resource|context)(\\.[A-Za-z0-9_-]+)?\\b"},
-    {"name":"constant.language.relgate","match":"\\b(true|false|[0-9]+)\\b"}
+    {
+      "name": "comment.line.double-slash.relgate",
+      "match": "^\\s*//.*$"
+    },
+    {
+      "name": "entity.name.function.relation.relgate",
+      "match": "(?<=\\brel )[A-Za-z0-9_-]+"
+    },
+    {
+      "name": "keyword.control.relgate",
+      "match": "\\b(permit|forbid|when|and|or|derive|from|rel|in|notin)\\b"
+    },
+    {
+      "name": "storage.type.relgate",
+      "match": "\\b(schema|prepare|computed|relation|tenant|field|limit|bool|time|int|string)\\b"
+    },
+    {
+      "name": "variable.other.relgate",
+      "match": "\\b(principal|resource|context)(\\.[A-Za-z0-9_-]+)?\\b"
+    },
+    {
+      "name": "constant.language.relgate",
+      "match": "\\b(true|false|[0-9]+)\\b"
+    }
   ]
 }
