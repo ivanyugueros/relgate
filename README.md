@@ -8,7 +8,7 @@
   <a href="SPEC.md">Language guide</a> ·
   <a href="#embed">SDK examples</a> ·
   <a href="#performance">Benchmarks</a> ·
-  <a href="ROADMAP.md">Roadmap</a> ·
+  <a href="#roadmap">Roadmap</a> ·
   <a href="service/README.md">Service</a> ·
   <a href="LICENSE">MIT license</a>
 </p>
@@ -248,12 +248,6 @@ build/bin/relgate check -policy build/model.rg -tuples build/grants.tuples user:
 
 Run `make migration` to check the pinned upstream implementations against 137 recorded decisions and replay them across all three engines. CI runs `make migration-replay` using the recorded answers. These fixtures cover a subset. Validate your own source policies and compare decisions before switching systems.
 
-## Service and project status
-
-[Design system](design/README.md) covers the logo, typography, diagrams and accessible themes. [Service setup](service/README.md) covers REST, gRPC, PostgreSQL, telemetry and Helm. See [security guidance](SECURITY.md), [contributing](CONTRIBUTING.md) and [roadmap and release checklist](ROADMAP.md). This is a development build. An independent security review and public registry releases remain outstanding.
-
-[Continuous delivery](deploy/README.md) publishes the verified service image to `ghcr.io/ivanyugueros/relgate:main` after merges. Kubernetes rollout is opt-in.
-
 ### Validate a Cedar projection
 
 Use a typed projection for one principal type, resource type and declared action set. The schema file accepts only `schema` and `field` lines. Supply complete, trusted, correctly typed attributes for every scoped comparison. Missing data denies the check and can differ from Cedar's handling of evaluation errors.
@@ -282,3 +276,39 @@ build/bin/relgate compare -policy build/conditional.rg tests/conditional.expecte
 The converter evaluates nested usersets, intersections, exclusions, typed wildcards and Boolean conditions. It enumerates the named principals, one representative of all other IDs, resources in the snapshot and every Boolean assignment. Rules for unnamed principals exclude any named exceptions. Supply all Boolean inputs as `context.NAME` at check time. Unsupported parameter types, embedded tuple context, resolver errors and projections above 8 fields or 100,000 checks abort the import.
 
 **Rebuild and replace the whole policy after every model or tuple change.** The output encodes a point-in-time decision table. Updating Relgate tuples cannot revoke a grant encoded in these rules. For incremental updates, use `import-model` and `import-openfga` with the smaller supported subset.
+
+## Service and project status
+
+The [Go service](service/README.md) supports REST, gRPC, PostgreSQL snapshot reads and optional OTLP tracing. [Continuous delivery](deploy/README.md) publishes the verified image to `ghcr.io/ivanyugueros/relgate:main` after merges. Kubernetes rollout is opt-in.
+
+## Roadmap
+
+**Relgate 0.2 is in development.** All eight initial phases are on `main`. Independent security review is the first priority before sensitive use. Public SDK releases and a live Kubernetes rollout are still pending.
+
+![Completed phases include the policy language, native engines, validation and updates, tools and benchmarks, service and delivery, typed JSON v2, migration tools and selective index updates. Five proposed priorities follow.](docs/assets/roadmap.svg)
+
+<details>
+<summary><strong>Explore the eight completed phases</strong></summary>
+
+| Phase | What you can use today |
+| --- | --- |
+| 01 · Policy language | [Write policies](SPEC.md) with relationship checks, attributes and explicit forbids. |
+| 02 · Native engines | [Embed Relgate](#embed) in Rust, Go, Java or Kotlin. |
+| 03 · Validation and updates | [Validate typed policies](examples/typed.rg), apply atomic tuple changes and [explain decisions](#updating-and-explaining-decisions). |
+| 04 · Tools and benchmarks | [Try the offline playground](#quick-start), use the [VS Code extension](editors/vscode) and [compare engines](#performance). |
+| 05 · Service and delivery | [Serve REST and gRPC requests](service/README.md) and [pull verified service images](deploy/README.md) from GHCR. |
+| 06 · Typed JSON | [Convert policies and tuples](#choose-a-policy-format) to JSON v2 and read existing v1 snapshots. |
+| 07 · Migration | [Import supported Cedar and OpenFGA policies](#mapping-existing-systems) and compare decisions before switching. |
+| 08 · Selective index updates | [Reuse unaffected indexes](#when-can-an-update-skip-work) when relationships change. |
+
+</details>
+
+### Next priorities
+
+1. **[Independent security review](ROADMAP.md#1-independent-security-review)** — Review tenant isolation, parser consistency, revocation and service trust boundaries.
+2. **[Shared group updates](ROADMAP.md#2-shared-group-updates)** — Reduce rebuild costs when one membership change affects many indexes.
+3. **[Benchmarks at scale](ROADMAP.md#3-comparable-scale-benchmarks)** — Compare equivalent workloads with larger Cedar policy sets and persistent OpenFGA storage.
+4. **[Compatibility and authoring](ROADMAP.md#4-compatibility-and-authoring)** — Expand migration coverage, preserve JSON compatibility and add schema-aware editor suggestions.
+5. **[Kubernetes readiness](ROADMAP.md#5-kubernetes-readiness)** — Test encrypted transport, rollback and revocations across replicas before enabling production rollout.
+
+[Full roadmap](ROADMAP.md) · [Release checklist](ROADMAP.md#release-checklist) · [Security guidance](SECURITY.md) · [Design system](design/README.md) · [Contributing](CONTRIBUTING.md)
