@@ -43,7 +43,7 @@ func TestHandlers(t *testing.T) {
 	client := api.NewAuthorizerClient(conn)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	req := &api.CheckRequest{Principal: "user:alice", Action: "read", Resource: "doc:plan", Attributes: map[string]string{"principal.tenant": "x", "resource.tenant": "x", "context.mfa": "true"}}
+	req := &api.CheckRequest{Principal: "user:1042", Action: "read", Resource: "doc:plan", Attributes: map[string]string{"principal.tenant": "x", "resource.tenant": "x", "context.mfa": "true"}}
 	if _, err := client.Check(ctx, req); status.Code(err) != codes.Unauthenticated {
 		t.Fatal(err)
 	}
@@ -59,10 +59,10 @@ func TestHandlers(t *testing.T) {
 	if post("{}", "").Code != 401 || post(`{"action":"read","action":"write"}`, auth).Code != 400 {
 		t.Fatal("request validation")
 	}
-	for _, p := range []string{"user:alice", "user:bob"} {
+	for _, p := range []string{"user:1042", "user:2087"} {
 		req.Principal = p
 		got, err := client.Check(ctx, req)
-		if err != nil || got.Allowed != (p == "user:alice") {
+		if err != nil || got.Allowed != (p == "user:1042") {
 			t.Fatal(got, err)
 		}
 		raw, _ := protojson.Marshal(req)

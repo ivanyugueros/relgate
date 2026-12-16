@@ -46,11 +46,11 @@ fn json_snapshot() {
         })
         .collect();
     let check = |p| e.check(p, "read", "doc:plan", &attrs);
-    assert!(check("user:alice").allowed);
-    let bob = check("user:bob");
-    assert!(!bob.allowed);
-    assert_eq!(bob.permits, ["read_docs"]);
-    assert_eq!(bob.forbids, ["blocked"]);
+    assert!(check("user:1042").allowed);
+    let blocked = check("user:2087");
+    assert!(!blocked.allowed);
+    assert_eq!(blocked.permits, ["read_docs"]);
+    assert_eq!(blocked.forbids, ["blocked"]);
     for line in std::fs::read_to_string("../tests/invalid-json.txt")
         .unwrap()
         .lines()

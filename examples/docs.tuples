@@ -1,5 +1,5 @@
-user:alice member group:staff
+user:1042 member group:staff
 group:staff#member viewer folder:work
 folder:work parent doc:plan
-user:bob editor doc:plan
-user:bob blocked doc:plan
+user:2087 editor doc:plan
+user:2087 blocked doc:plan

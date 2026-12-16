@@ -57,10 +57,10 @@ func TestJSON(t *testing.T) {
 		t.Fatal(err)
 	}
 	attrs := map[string]string{"principal.tenant": "acme", "resource.tenant": "acme", "context.mfa": "true"}
-	if !e.Check("user:alice", "read", "doc:plan", attrs).Allowed {
+	if !e.Check("user:1042", "read", "doc:plan", attrs).Allowed {
 		t.Fatal("expected inherited viewer")
 	}
-	d := e.Check("user:bob", "read", "doc:plan", attrs)
+	d := e.Check("user:2087", "read", "doc:plan", attrs)
 	if d.Allowed || strings.Join(d.Permits, ",") != "read_docs" || strings.Join(d.Forbids, ",") != "blocked" {
 		t.Fatal(d)
 	}

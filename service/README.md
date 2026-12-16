@@ -20,7 +20,7 @@ The token is required and must be at least 32 bytes. Keep it out of source contr
 ```sh
 curl -fsS -H "Authorization: Bearer $RELGATE_TOKEN" \
   -H 'Content-Type: application/json' "http://$HTTP_ADDR/v1/check" \
-  -d '{"principal":"user:alice","action":"read","resource":"doc:plan","attributes":{"principal.tenant":"acme","resource.tenant":"acme","context.mfa":"true","context.now":"10","resource.expires":"20"}}'
+  -d '{"principal":"user:1042","action":"read","resource":"doc:plan","attributes":{"principal.tenant":"acme","resource.tenant":"acme","context.mfa":"true","context.now":"10","resource.expires":"20"}}'
 ```
 
 Pass the same bearer header in gRPC metadata. Enforce access only after a successful transport response with `allowed=true` and an empty error. Policy denial is a successful RPC or HTTP 200. Availability failures must deny. Only readiness is unauthenticated. To export OpenTelemetry spans set `OTEL_EXPORTER_OTLP_ENDPOINT` to an OTLP HTTP collector base URL and configure `OTEL_SERVICE_NAME`. The check span records allowed and error flags without raw request attributes.

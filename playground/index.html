@@ -19,12 +19,12 @@ label{display:block;font-size:13px;font-weight:600;flex:1;min-width:120px}input{
 </style></head>
 <body><main>
 <header><h1>Relgate <span style="font-weight:400">/ Policy playground</span></h1><small>Local evaluation · Go WebAssembly</small></header>
-<nav>Try a request <button data-case="alice">Alice reads</button><button data-case="bob">Bob is blocked</button><button data-case="expired">Expired document</button><button id="reset">Reset example</button></nav>
+<nav>Try a request <button data-case="inherited">Inherited access</button><button data-case="blocked">Explicit block</button><button data-case="expired">Expired document</button><button id="reset">Reset example</button></nav>
 <section><div><article><h2><label for="policy">Policy · typed.rg</label></h2>
 <textarea id="policy" spellcheck="false" rows="19">@@POLICY@@</textarea></article>
 <article><h2><label for="tuples">Relationship tuples</label></h2>
 <textarea id="tuples" spellcheck="false" rows="6">@@TUPLES@@</textarea></article></div>
-<div><article><h2>Request</h2><div class="row"><label>Principal<input id="principal" value="user:alice"></label>
+<div><article><h2>Request</h2><div class="row"><label>Principal<input id="principal" value="user:1042"></label>
 <label>Action<input id="action" value="read"></label></div>
 <label>Resource<input id="resource" value="doc:plan"></label>
 <label>Attributes · one key=value per line<textarea rows="8" id="attrs" spellcheck="false"></textarea></label>
@@ -54,16 +54,16 @@ function evaluate(){
  }catch(e){el('status').textContent='Invalid input';el('status').dataset.ok='false';el('detail').textContent=e.message}
 }
 function preset(key){
- el('principal').value=key==='bob'?'user:bob':'user:alice';
+ el('principal').value=key==='blocked'?'user:2087':'user:1042';
  el('resource').value='doc:plan';el('action').value='read';
  el('attrs').value=['principal.tenant=acme','resource.tenant=acme','principal.role=owner','context.level=3','context.mfa=true','context.now='+(key==='expired'?200:100),'resource.expires=200'].join('\n');
  evaluate();
 }
 document.querySelectorAll('[data-case]').forEach(b=>b.onclick=()=>preset(b.dataset.case));
-el('reset').onclick=()=>{for(const k of ['policy','tuples'])el(k).value=el(k).defaultValue;preset('alice')};
+el('reset').onclick=()=>{for(const k of ['policy','tuples'])el(k).value=el(k).defaultValue;preset('inherited')};
 el('check').onclick=evaluate;
 document.addEventListener('input',()=>{el('status').textContent='Run to update';el('status').removeAttribute('data-ok');el('detail').textContent=''});
-preset('alice');
+preset('inherited');
 const go=new Go();
 WebAssembly.instantiate(Uint8Array.from(atob('@@WASM@@'),c=>c.charCodeAt(0)),go.importObject).then(({instance})=>{
  go.run(instance);el('check').disabled=false;el('check').textContent='Evaluate request';evaluate()

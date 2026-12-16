@@ -25,10 +25,10 @@
     }
   ],
   "tuples": [
-    {"user": "user:alice", "relation": "member", "object": "group:staff"},
+    {"user": "user:1042", "relation": "member", "object": "group:staff"},
     {"user": "group:staff#member", "relation": "viewer", "object": "folder:work"},
     {"user": "folder:work", "relation": "parent", "object": "doc:plan"},
-    {"user": "user:bob", "relation": "editor", "object": "doc:plan"},
-    {"user": "user:bob", "relation": "blocked", "object": "doc:plan"}
+    {"user": "user:2087", "relation": "editor", "object": "doc:plan"},
+    {"user": "user:2087", "relation": "blocked", "object": "doc:plan"}
   ]
 }
