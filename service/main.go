@@ -37,18 +37,19 @@ const maxBatch = 256
 
 type server struct {
 	api.UnimplementedAuthorizerServer
-	engine      atomic.Pointer[snapshot]
-	token       string
-	revisionKey string
-	reloadMu    sync.Mutex
-	policies    *relgate.PolicyCache
+	engine           atomic.Pointer[snapshot]
+	token            string
+	revisionKey      string
+	expectedRevision string
+	reloadMu         sync.Mutex
+	policies         *relgate.PolicyCache
 }
 
 func (s *server) authorized(auth string) bool {
 	return s.token != "" && subtle.ConstantTimeCompare([]byte(auth), []byte("Bearer "+s.token)) == 1
 }
 func (s *server) decide(ctx context.Context, r *api.CheckRequest) (*api.CheckResponse, error) {
-	e := s.engine.Load()
+	e := s.current(ctx)
 	if e == nil {
 		return nil, status.Error(codes.Unavailable, "snapshot unavailable")
 	}
@@ -74,7 +75,7 @@ func (s *server) decideBatch(ctx context.Context, batch *api.BatchRequest) (*api
 		}
 	}
 	// Load once so an overlapping reload cannot split the batch between snapshots.
-	e := s.engine.Load()
+	e := s.current(ctx)
 	if e == nil {
 		return nil, status.Error(codes.Unavailable, "snapshot unavailable")
 	}
@@ -138,7 +139,8 @@ func rest[Req, Resp proto.Message](s *server, newReq func() Req, decide func(con
 			http.Error(w, "invalid request", 400)
 			return
 		}
-		d, err := decide(r.Context(), req)
+		ctx := metadata.NewIncomingContext(r.Context(), metadata.MD{revisionHeader: r.Header.Values(revisionHeader)})
+		d, err := decide(ctx, req)
 		if status.Code(err) == codes.InvalidArgument {
 			http.Error(w, "invalid request", 400)
 			return
@@ -203,6 +205,9 @@ func (s *server) reload() error {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	e, err := s.load(ctx)
+	if err == nil && s.expectedRevision != "" && e.revision != s.expectedRevision {
+		err = errors.New("snapshot does not match approved revision")
+	}
 	if err != nil {
 		e = nil
 	}
@@ -221,6 +226,12 @@ func serve() error {
 	s := &server{token: os.Getenv("RELGATE_TOKEN"), revisionKey: os.Getenv("RELGATE_REVISION_KEY")}
 	if s.revisionKey != "" && (len(s.revisionKey) < 32 || s.revisionKey == s.token) {
 		return errors.New("set RELGATE_REVISION_KEY to a separate random secret of at least 32 bytes")
+	}
+	if expected, set := os.LookupEnv("RELGATE_EXPECTED_REVISION"); set {
+		if s.revisionKey == "" || !validRevision(expected) {
+			return errors.New("RELGATE_EXPECTED_REVISION requires a revision key and 64 lowercase hex characters")
+		}
+		s.expectedRevision = expected
 	}
 	if len(s.token) < 32 {
 		return errors.New("set RELGATE_TOKEN to a random secret of at least 32 bytes")

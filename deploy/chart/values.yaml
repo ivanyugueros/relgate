@@ -9,3 +9,5 @@ imagePullSecret: ""
 requireDigest: false
 # Optional Secret containing a separate random key under "key".
 revisionKeySecret: ""
+# Pin the approved snapshot and require its ID on all checks.
+expectedRevision: ""

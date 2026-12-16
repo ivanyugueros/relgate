@@ -1,6 +1,11 @@
 {{- if and .Values.requireDigest (not (regexMatch "^[^@[:space:]]+@sha256:[0-9a-f]{64}$" .Values.image)) -}}
 {{- fail "requireDigest needs an image pinned by SHA-256 digest" -}}
 {{- end -}}
+{{- if ne .Values.expectedRevision "" }}
+{{- if or (not .Values.revisionKeySecret) (not (regexMatch "^[0-9a-f]{64}$" .Values.expectedRevision)) }}
+{{- fail "expectedRevision needs a revisionKeySecret and a lowercase SHA-256 HMAC" }}
+{{- end }}
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -51,6 +56,10 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.tokenSecret | quote }}
                   key: token
+            {{- with .Values.expectedRevision }}
+            - name: RELGATE_EXPECTED_REVISION
+              value: {{ . | quote }}
+            {{- end }}
             {{- with .Values.revisionKeySecret }}
             - name: RELGATE_REVISION_KEY
               valueFrom:

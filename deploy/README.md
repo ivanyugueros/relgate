@@ -10,9 +10,12 @@ The rollout job stays off until explicitly enabled. Set up a dedicated namespace
 
 1. Provision the `relgate-policy` ConfigMap with `policy.rg` and `tuples.txt`, the `relgate-token` Secret with key `token`, and the `relgate-ghcr` registry pull Secret with read-only package access in that namespace.
 2. Configure the GitHub `production` environment for main only. Set `RELGATE_NAMESPACE` as a variable and `RELGATE_KUBECONFIG` as a secret containing raw kubeconfig YAML with an explicit context and namespace-scoped permissions. Use a dedicated deploy identity.
-3. Set repository variable `RELGATE_K8S_ENABLED` to `true`. The next verified main push deploys the published digest via Helm, waits up to five minutes for readiness and requests rollback on failure. Disable the variable to pause future rollouts. Check the release with `helm status relgate -n "$RELGATE_NAMESPACE"`.
+3. Provision a Secret named `relgate-revision` with field `key`. Set the production variable `RELGATE_EXPECTED_REVISION` from an independently approved snapshot and configure trusted clients to [pin that revision](../service/README.md#pin-decisions-to-an-approved-snapshot). Verify every serving binary supports pinning before relying on it. Run the isolated drill below first.
+4. Set repository variable `RELGATE_K8S_ENABLED` to `true`. The next verified main push deploys the published digest via Helm, waits up to five minutes for readiness and fails if the snapshot does not match. Production upgrades disable automatic rollback because restoring old data can reinstate revoked access. Drain affected traffic before upgrades and keep it blocked on failure. Recover using a compatible image and the current approved data, key and revision. Disable the variable to pause future rollouts. Check the release with `helm status relgate -n "$RELGATE_NAMESPACE"`.
 
 ## Isolated cluster drill
+
+The manual drill below starts in observation mode. Repeat the revocation step with `--set-string expectedRevision="$APPROVED_REVISION"` and the matching header on all probes. Verify that stale replicas reject checks with the new ID and that an old ConfigMap cannot become ready with the new pin.
 
 Keep automatic deployment disabled until the following checks pass. From the repository root, run `python3 deploy/check_chart.py` with Helm and PyYAML installed and `(cd service && go test -race -run TestReplicaRevocation .)`. These offline checks validate manifests and exercise independent HTTPS servers. They cannot establish cluster isolation, availability or rollout timing.
 

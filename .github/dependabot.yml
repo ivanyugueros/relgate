@@ -12,3 +12,6 @@ updates:
   - package-ecosystem: github-actions
     directory: "/"
     schedule: {interval: weekly}
+  - package-ecosystem: npm
+    directories: ["/design", "/editors/vscode", "/editors/vscode/test"]
+    schedule: {interval: weekly}

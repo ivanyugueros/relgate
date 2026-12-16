@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/binary"
@@ -9,6 +10,7 @@ import (
 	"net/http"
 
 	relgate "github.com/ivanyugueros/relgate/go"
+	"google.golang.org/grpc/metadata"
 )
 
 // A single atomic publication associates the revision with exactly the bytes
@@ -51,4 +53,32 @@ func (s *server) snapshotRevision(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	io.WriteString(w, current.revision+"\n")
+}
+
+const revisionHeader = "x-relgate-revision"
+
+func validRevision(value string) bool {
+	if len(value) != 64 {
+		return false
+	}
+	for _, c := range value {
+		if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f') {
+			return false
+		}
+	}
+	return true
+}
+
+// Compare and evaluate the same immutable snapshot, even during reload.
+// In pinned deployments every caller must supply its trusted revision.
+func (s *server) current(ctx context.Context) *snapshot {
+	e := s.engine.Load()
+	values := metadata.ValueFromIncomingContext(ctx, revisionHeader)
+	if len(values) == 0 && s.expectedRevision == "" {
+		return e
+	}
+	if e == nil || len(values) != 1 || !validRevision(values[0]) || values[0] != e.revision {
+		return nil
+	}
+	return e
 }

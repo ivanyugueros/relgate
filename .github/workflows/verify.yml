@@ -160,6 +160,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           IMAGE: ${{ needs.publish.outputs.image }}
+          REVISION: ${{ vars.RELGATE_EXPECTED_REVISION }}
           NAMESPACE: ${{ vars.RELGATE_NAMESPACE }}
           CONFIG: ${{ secrets.RELGATE_KUBECONFIG }}
         run: |
@@ -171,11 +172,11 @@ jobs:
           trap 'rm -f "$KUBECONFIG"' EXIT
           umask 077
           printf '%s' "$CONFIG" > "$KUBECONFIG"
-          rollback=--atomic
-          if [[ $(helm version --short) == v4.* ]]; then rollback=--rollback-on-failure; fi
+          [[ "$REVISION" =~ ^[0-9a-f]{64}$ ]] || { echo "Set RELGATE_EXPECTED_REVISION"; exit 1; }
           helm upgrade --install --reset-then-reuse-values relgate deploy/chart --namespace "$NAMESPACE" \
             --set requireDigest=true --set-string image="$IMAGE" --set-string imagePullSecret=relgate-ghcr \
-            --wait "$rollback" --timeout 5m
+            --set-string revisionKeySecret=relgate-revision --set-string expectedRevision="$REVISION" \
+            --wait --timeout 5m
 
   draft:
     needs: verify
