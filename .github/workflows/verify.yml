@@ -1,0 +1,86 @@
+name: Verify and package
+on:
+  push:
+    branches: [main, 'roadmap/**']
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: localtest
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      RELGATE_TEST_DATABASE: postgres://postgres:localtest@127.0.0.1:5432/postgres?sslmode=disable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: service/go.mod
+          cache-dependency-path: service/go.sum
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install Kotlin compiler if absent
+        run: |
+          if ! command -v kotlinc; then
+            sudo apt-get update
+            sudo apt-get install -y kotlin
+          fi
+      - run: make test properties service playground
+      - run: node playground/smoke.cjs
+      - run: cd rust && cargo fmt --check && cargo package --locked
+      - run: cd go && go vet ./... && go test -race ./...
+      - run: cd service && go vet ./... && go test -race ./...
+      - run: mvn -B -f jvm/pom.xml package
+      - run: helm lint deploy/chart && helm template ci deploy/chart >build/rendered.yaml
+      - run: make image
+      - name: Scan Go service dependencies
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+          cd service
+          govulncheck ./...
+      - uses: actions/upload-artifact@v4
+        with:
+          name: relgate-linux-amd64
+          path: |
+            build/bin/
+            build/playground.html
+            jvm/target/*.jar
+            rust/target/package/*.crate
+            LICENSE
+  draft:
+    needs: verify
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: relgate-linux-amd64
+      - name: Create a draft release for review
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          chmod +x build/bin/*
+          tar czf relgate-linux-amd64.tar.gz build/bin LICENSE
+          sha256sum relgate-linux-amd64.tar.gz build/playground.html jvm/target/*.jar rust/target/package/*.crate >SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --generate-notes relgate-linux-amd64.tar.gz build/playground.html jvm/target/*.jar rust/target/package/*.crate SHA256SUMS
