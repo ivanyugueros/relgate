@@ -30,3 +30,26 @@ fn conformance() {
         assert_eq!(got, w[4..].join("|"), "line {}", i + 1);
     }
 }
+
+#[test]
+fn json_snapshot() {
+    let e = Engine::compile_json(include_str!("../../examples/docs.json")).unwrap();
+    let attrs = ["principal.tenant", "resource.tenant", "context.mfa"]
+        .into_iter()
+        .map(|k| {
+            (
+                k.into(),
+                if k == "context.mfa" { "true" } else { "acme" }.into(),
+            )
+        })
+        .collect();
+    let check = |p| e.check(p, "read", "doc:plan", &attrs);
+    assert!(check("user:alice").allowed);
+    let bob = check("user:bob");
+    assert!(!bob.allowed);
+    assert_eq!(bob.permits, ["read_docs"]);
+    assert_eq!(bob.forbids, ["blocked"]);
+    for line in include_str!("../../tests/invalid-json.txt").lines() {
+        assert!(Engine::compile_json(line).is_err(), "accepted {line}");
+    }
+}

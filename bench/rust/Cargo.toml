@@ -1,0 +1,9 @@
+[package]
+name = "relgate-bench"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+relgate = { path = "../../rust" }
+cedar-policy = { version = "=4.4.2", default-features = false }

@@ -39,3 +39,30 @@ func TestConformance(t *testing.T) {
 		}
 	}
 }
+
+func TestJSON(t *testing.T) {
+	read := func(file string) string {
+		b, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	e, err := CompileJSON(read("../examples/docs.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	attrs := map[string]string{"principal.tenant": "acme", "resource.tenant": "acme", "context.mfa": "true"}
+	if !e.Check("user:alice", "read", "doc:plan", attrs).Allowed {
+		t.Fatal("expected inherited viewer")
+	}
+	d := e.Check("user:bob", "read", "doc:plan", attrs)
+	if d.Allowed || strings.Join(d.Permits, ",") != "read_docs" || strings.Join(d.Forbids, ",") != "blocked" {
+		t.Fatal(d)
+	}
+	for _, line := range strings.Split(strings.TrimSpace(read("../tests/invalid-json.txt")), "\n") {
+		if _, err := CompileJSON(line); err == nil {
+			t.Errorf("accepted %s", line)
+		}
+	}
+}

@@ -30,6 +30,11 @@ class Conformance {
             if (!w[4].equals(got)) throw new AssertionError(line + " got " + got);
             count++;
         }
+        for (String line : Files.readAllLines(Path.of("tests/invalid-json.txt"))) {
+            try { Engine.compileJson(line); }
+            catch (IllegalArgumentException expected) { count++; continue; }
+            throw new AssertionError("accepted " + line);
+        }
         System.out.println(count + " cases passed");
     }
 }

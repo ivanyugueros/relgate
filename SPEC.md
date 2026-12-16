@@ -1,5 +1,20 @@
 # Relgate language v1
 
+## JSON snapshot
+
+The primary format is one UTF-8 JSON object. See [the schema](relgate.schema.json) and [worked example](examples/docs.json). Require exactly four keys.
+
+- `version` is the string `"1"`.
+- `derivations` is an array of objects with type, relation, target and optional from. The from field names the parent relation.
+- `rules` is an ordered array of objects with id, effect, action, resource and when. Resource selects the type. Each when element is either a relation object or a comparison with left, op and right. All conditions must match. Use an empty array for an unconditional rule.
+- `tuples` is an array of objects with user (entity or userset), relation and object (entity).
+
+All scalar values are strings with the token syntax below. For instance, use `"true"` for a string comparison. No implicit boolean or numeric conversions occur. Nulls, unknown fields, duplicate keys, duplicate rule IDs, missing required keys, malformed tokens and unsupported versions reject the snapshot. The compiler checks duplicate keys and rule IDs even where schema tools cannot. Pass the original document to the compiler to preserve duplicate-key detection.
+
+JSON compiles to the same rules as the line format. If the underlying compiler reports a policy line number, it counts derivations first and then rules. Tuple lines count from one in array order.
+
+## Line format
+
 The policy and tuple snapshot are separate UTF-8 texts. One statement occupies one LF-delimited line. Spaces, tabs and CR separate tokens. Blank lines and lines whose first token starts with `//` are ignored. No inline comments. Tokens are case sensitive. In the grammar, brackets indicate optional parts and braces indicate repetition.
 
 ```ebnf

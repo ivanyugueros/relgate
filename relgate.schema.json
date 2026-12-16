@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Relgate version 1 snapshot",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "derivations", "rules", "tuples"],
+  "properties": {
+    "version": {"const": "1"},
+    "derivations": {"type": "array", "items": {"$ref": "#/$defs/derivation"}},
+    "rules": {"type": "array", "items": {"$ref": "#/$defs/rule"}},
+    "tuples": {"type": "array", "items": {"$ref": "#/$defs/tuple"}}
+  },
+  "$defs": {
+    "atom": {"type": "string", "pattern": "^[A-Za-z0-9_-]+$"},
+    "scope": {"anyOf": [{"const": "*"}, {"$ref": "#/$defs/atom"}]},
+    "entity": {"type": "string", "pattern": "^[A-Za-z0-9_-]+:[A-Za-z0-9_-]+$"},
+    "field": {"type": "string", "pattern": "^(principal|resource|(principal|resource|context)[.][A-Za-z0-9_-]+)$"},
+    "derivation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "relation", "target"],
+      "properties": {
+        "type": {"$ref": "#/$defs/atom"},
+        "relation": {"$ref": "#/$defs/atom"},
+        "target": {"$ref": "#/$defs/atom"},
+        "from": {"$ref": "#/$defs/atom"}
+      }
+    },
+    "rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "effect", "action", "resource", "when"],
+      "properties": {
+        "id": {"$ref": "#/$defs/atom"},
+        "effect": {"enum": ["permit", "forbid"]},
+        "action": {"$ref": "#/$defs/scope"},
+        "resource": {"$ref": "#/$defs/scope"},
+        "when": {"type": "array", "items": {"oneOf": [
+          {"$ref": "#/$defs/relationship"}, {"$ref": "#/$defs/comparison"}
+        ]}}
+      }
+    },
+    "relationship": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["relation"],
+      "properties": {"relation": {"$ref": "#/$defs/atom"}}
+    },
+    "comparison": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["left", "op", "right"],
+      "properties": {
+        "left": {"$ref": "#/$defs/field"},
+        "op": {"enum": ["==", "!="]},
+        "right": {"anyOf": [
+          {"$ref": "#/$defs/atom"}, {"$ref": "#/$defs/field"}, {"$ref": "#/$defs/entity"}
+        ]}
+      }
+    },
+    "tuple": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["user", "relation", "object"],
+      "properties": {
+        "user": {"type": "string", "pattern": "^[A-Za-z0-9_-]+:[A-Za-z0-9_-]+(#[A-Za-z0-9_-]+)?$"},
+        "relation": {"$ref": "#/$defs/atom"},
+        "object": {"$ref": "#/$defs/entity"}
+      }
+    }
+  }
+}

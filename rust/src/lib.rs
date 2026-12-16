@@ -1,4 +1,5 @@
 //! Relgate v1 authorization over an immutable relationship snapshot.
+mod json;
 use std::collections::{HashMap, HashSet};
 
 #[derive(Debug, PartialEq, Eq)]

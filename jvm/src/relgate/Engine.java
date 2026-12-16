@@ -1,6 +1,7 @@
 package relgate;
 
 import java.util.*;
+import java.util.regex.Pattern;
 
 /** A reusable read-only snapshot of a policy and its relationship tuples. */
 public final class Engine {
@@ -14,16 +15,19 @@ public final class Engine {
     private final Map<Key,List<Derivation>> derives = new HashMap<>();
     private final List<Rule> rules = new ArrayList<>();
     private Engine() {}
+    public static Engine compileJson(String source) { return JsonSnapshot.compile(source); }
 
+    private static final Pattern ATOM = Pattern.compile("[A-Za-z0-9_-]+");
     private static boolean atom(String s) {
-        return s != null && s.matches("[A-Za-z0-9_-]+");
+        return s != null && ATOM.matcher(s).matches();
     }
 
+    private static final Pattern ENTITY = Pattern.compile("[A-Za-z0-9_-]+:[A-Za-z0-9_-]+");
     private static boolean entity(String s) {
-        return s != null && s.matches("[A-Za-z0-9_-]+:[A-Za-z0-9_-]+");
+        return s != null && ENTITY.matcher(s).matches();
     }
 
-    private static boolean field(String s) {
+    static boolean field(String s) {
         return s.equals("principal") || s.equals("resource") ||
             s.matches("(principal|resource|context)[.][A-Za-z0-9_-]+");
     }

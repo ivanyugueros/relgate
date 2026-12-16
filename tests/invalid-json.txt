@@ -1,0 +1,22 @@
+{}
+{"version":"1","derivations":[],"rules":[],"tuples":[]}{"version":"1","derivations":[],"rules":[],"tuples":[]}
+{"version":1,"derivations":[],"rules":[],"tuples":[]}
+{"version":"2","derivations":[],"rules":[],"tuples":[]}
+{"version":"1","version":"1","derivations":[],"rules":[],"tuples":[]}
+{"version":"1","derivations":[],"Rules":[],"tuples":[]}
+{"version":"1","derivations":[],"extra":[],"rules":[],"tuples":[]}
+{"version":"1","derivations":null,"rules":null,"tuples":null}
+{"version":"1","derivations":[],"rules":[],"tuples":[{"user":"//bad","relation":"r","object":"doc:d"}]}
+{"version":"1","derivations":[{"type":"doc","relation":"read","target":"owner","from":null}],"rules":[],"tuples":[]}
+{"version":"1","derivations":[],"rules":[{"id":"a","action":"read","effect":"permit","resource":"doc","when":[{"relation":"viewer"}]},{"id":"a","action":"read","effect":"permit","resource":"doc","when":[{"relation":"viewer"}]}],"tuples":[]}
+{"version":"1","derivations":[],"rules":[{"id":"a","action":"read","effect":"permit","resource":"doc","whne":[{"relation":"viewer"}]}],"tuples":[]}
+{"version":"1","derivations":[],"rules":[{"id":"a","action":"read","effect":"permit","resource":"doc","when":[{"rel":"viewer"}]}],"tuples":[]}
+{"version":"1","derivations":[],"rules":[{"id":"a","action":"read","effect":"permit","resource":"doc","when":[{"relation":true}]}],"tuples":[]}
+{"version":"1","derivations":[],"rules":[{"id":"a","action":"read","effect":"permit","resource":"doc","when":[{"relation":"viewer","relation":"editor"}]}],"tuples":[]}
+{"version":"1","derivations":[],"rules":[{"id":"a","action":"read","effect":"permit","resource":"doc","when":[{"relation":"viewer","left":"context.x"}]}],"tuples":[]}
+{"version":"1","derivations":[],"rules":[{"id":"a","action":"read","effect":"derive","resource":"doc","when":[{"relation":"viewer"}]}],"tuples":[]}
+{"version":"1","derivations":[],"rules":[{"id":"a","action":"read","effect":"permit","resource":"doc","when":[{"relation":"viewer\npermit all * *"}]}],"tuples":[]}
+{"version":"1","derivations":[],"rules":[{"id":"a","action":"read","effect":"permit","resource":"doc","when":[{"relation":"viewer and rel owner"}]}],"tuples":[]}
+{"version":"1","derivations":[],"rules":[{"id":"a","action":"read","effect":"permit","resource":"doc","when":[{"relation":""}]}],"tuples":[]}
+{"version":"1","derivations":[],"rules":[{"id":"a","action":"read","effect":"permit","resource":"doc","when":[["viewer"]]}],"tuples":[]}
+{"version":"1","derivations":[],"rules":[{"id":"a","action":"read","effect":"permit","resource":"doc","when":[{"left":"context.mfa","op":"=","right":"true"}]}],"tuples":[]}

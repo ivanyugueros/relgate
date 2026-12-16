@@ -1,38 +1,62 @@
 # Relgate
 
-Relgate is an MIT-licensed, embedded authorization engine for Rust, Go and the JVM (Java and Kotlin). Each implementation parses the same policy text and checks a local snapshot of relationships. All three use only their standard libraries. No service, foreign function interface or network call is required.
+Relgate is an MIT-licensed, embedded authorization engine for Rust, Go and the JVM (Java and Kotlin). All three engines load the same JSON snapshot and make decisions locally. They require no service, foreign function interface or network calls at runtime. JSON loading uses Serde in Rust, the Go standard library, and Jackson Core on the JVM.
+
+Start with [the JSON example](examples/docs.json), [the JSON Schema](relgate.schema.json), or [benchmark results against Cedar and OpenFGA](bench/README.md).
 
 ## Try it
 
-Run `make test` with Make, stable Rust and Cargo, Go 1.20+, a JDK 17+ and Kotlin/JVM on your PATH. Individual targets are `make rust`, `make go`, `make jvm` and `make kotlin`. The JVM targets build `build/relgate.jar`. The [Kotlin example](examples/Check.kt) runs two requests against this policy.
+Run `make test` with Make, curl, sha256sum, stable Rust and Cargo, Go 1.20+, a JDK 17+ and Kotlin/JVM on your PATH. Individual targets are `make rust`, `make go`, `make jvm` and `make kotlin`. The JVM targets build `build/relgate.jar`. The first build downloads dependencies. The [Kotlin example](examples/Check.kt) runs two checks against [examples/docs.json](examples/docs.json).
 
-```text
-derive doc viewer editor
-derive doc viewer viewer from parent
-permit read_docs read doc when rel viewer and principal.tenant == resource.tenant and context.mfa == true
-forbid blocked * doc when rel blocked
-```
+The snapshot combines derivations, rules and relationship tuples. The `when` array is required. An empty array makes the rule unconditional within its action and resource scope.
 
-The relationship file stores one subject, relation and object per line.
-
-```text
-user:alice member group:staff
-group:staff#member viewer folder:work
-folder:work parent doc:plan
-user:bob editor doc:plan
-user:bob blocked doc:plan
+```json
+{
+  "version": "1",
+  "derivations": [
+    {"type": "doc", "relation": "viewer", "target": "editor"},
+    {"type": "doc", "relation": "viewer", "target": "viewer", "from": "parent"}
+  ],
+  "rules": [
+    {
+      "id": "read_docs",
+      "effect": "permit",
+      "action": "read",
+      "resource": "doc",
+      "when": [
+        {"relation": "viewer"},
+        {"left": "principal.tenant", "op": "==", "right": "resource.tenant"},
+        {"left": "context.mfa", "op": "==", "right": "true"}
+      ]
+    },
+    {
+      "id": "blocked",
+      "effect": "forbid",
+      "action": "*",
+      "resource": "doc",
+      "when": [{"relation": "blocked"}]
+    }
+  ],
+  "tuples": [
+    {"user": "user:alice", "relation": "member", "object": "group:staff"},
+    {"user": "group:staff#member", "relation": "viewer", "object": "folder:work"},
+    {"user": "folder:work", "relation": "parent", "object": "doc:plan"},
+    {"user": "user:bob", "relation": "editor", "object": "doc:plan"},
+    {"user": "user:bob", "relation": "blocked", "object": "doc:plan"}
+  ]
+}
 ```
 
 Alice can read the plan through her group and the parent folder when her tenant matches and MFA is verified. Bob qualifies as a viewer through his editor grant. His blocked relationship overrides that permit.
 
 ## Embed
 
-Compile once per immutable snapshot. The examples below assume the application has loaded the two files as strings called policy and tuples. Populate attributes from trusted sources, including authenticated session state. Enforce the returned allowed flag. Matching rule IDs are diagnostics and can include permits on denied requests.
+Compile once per immutable snapshot. The examples below assume the application has loaded the JSON file as a string called snapshot. Populate attributes from trusted sources, including authenticated session state. Enforce the returned allowed flag. Matching rule IDs are diagnostics and can include permits on denied requests.
 
 **Rust** · Add `relgate = { path = "../relgate/rust" }` under dependencies, adjusting the path as needed.
 
 ```rust
-let engine = relgate::Engine::compile(&policy, &tuples).expect("invalid snapshot");
+let engine = relgate::Engine::compile_json(&snapshot).expect("invalid snapshot");
 let attrs = std::collections::HashMap::from([
     ("principal.tenant".into(), "acme".into()),
     ("resource.tenant".into(), "acme".into()),
@@ -45,7 +69,7 @@ assert!(decision.allowed);
 **Go** · For local use, add `require relgate v0.0.0` and `replace relgate => ../relgate/go` to go.mod and import `"relgate"`.
 
 ```go
-engine, err := relgate.Compile(policy, tuples)
+engine, err := relgate.CompileJSON(snapshot)
 if err != nil { return false, err }
 decision := engine.Check("user:alice", "read", "doc:plan", map[string]string{
     "principal.tenant": "acme", "resource.tenant": "acme", "context.mfa": "true",
@@ -53,21 +77,23 @@ decision := engine.Check("user:alice", "read", "doc:plan", map[string]string{
 return decision.Allowed, nil
 ```
 
-**Java** · Put the JAR on the classpath. Kotlin uses the same public methods.
+**Java** · Put both `build/relgate.jar` and `build/jackson-core-2.20.1.jar` on the classpath. Kotlin uses the same public methods.
 
 ```java
-var engine = relgate.Engine.compile(policy, tuples);
+var engine = relgate.Engine.compileJson(snapshot);
 var decision = engine.check("user:alice", "read", "doc:plan", java.util.Map.of(
     "principal.tenant", "acme", "resource.tenant", "acme", "context.mfa", "true"));
 return decision.allowed();
 ```
 
+The original line format remains available via `Engine::compile`, `relgate.Compile` and `Engine.compile`. See [the text policy](examples/docs.rg) and [tuple file](examples/docs.tuples) for the equivalent snapshot.
+
 ## Mapping existing systems
 
 | Source | Relgate representation |
 | --- | --- |
-| OpenFGA tuple with user `group:staff#member`, relation `viewer`, object `folder:work` | `group:staff#member viewer folder:work` |
-| OpenFGA computed userset or tuple-to-userset | `derive doc viewer editor` or `derive doc viewer viewer from parent` |
+| OpenFGA tuple with user `group:staff#member`, relation `viewer`, object `folder:work` | `{"user":"group:staff#member","relation":"viewer","object":"folder:work"}` |
+| OpenFGA computed userset or tuple-to-userset | A derivation with a target on the same object or a `from` link to another object |
 | Cedar principal, action and resource | Map identifiers explicitly, for example `User::"alice"`, `Action::"read"`, `Doc::"plan"` to `user:alice`, `read`, `doc:plan` |
 | Cedar conditions and effects | Flat string comparisons and relationship tests in permit and forbid rules |
 

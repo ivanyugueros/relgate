@@ -1,0 +1,29 @@
+{
+  "version": "1",
+  "derivations": [],
+  "rules": [
+    {
+      "id": "read_docs",
+      "effect": "permit",
+      "action": "read",
+      "resource": "doc",
+      "when": [
+        {
+          "relation": "viewer"
+        }
+      ]
+    }
+  ],
+  "tuples": [
+    {
+      "user": "user:alice",
+      "relation": "member",
+      "object": "group:staff"
+    },
+    {
+      "user": "group:staff#member",
+      "relation": "viewer",
+      "object": "doc:plan"
+    }
+  ]
+}

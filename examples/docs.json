@@ -1,0 +1,34 @@
+{
+  "version": "1",
+  "derivations": [
+    {"type": "doc", "relation": "viewer", "target": "editor"},
+    {"type": "doc", "relation": "viewer", "target": "viewer", "from": "parent"}
+  ],
+  "rules": [
+    {
+      "id": "read_docs",
+      "effect": "permit",
+      "action": "read",
+      "resource": "doc",
+      "when": [
+        {"relation": "viewer"},
+        {"left": "principal.tenant", "op": "==", "right": "resource.tenant"},
+        {"left": "context.mfa", "op": "==", "right": "true"}
+      ]
+    },
+    {
+      "id": "blocked",
+      "effect": "forbid",
+      "action": "*",
+      "resource": "doc",
+      "when": [{"relation": "blocked"}]
+    }
+  ],
+  "tuples": [
+    {"user": "user:alice", "relation": "member", "object": "group:staff"},
+    {"user": "group:staff#member", "relation": "viewer", "object": "folder:work"},
+    {"user": "folder:work", "relation": "parent", "object": "doc:plan"},
+    {"user": "user:bob", "relation": "editor", "object": "doc:plan"},
+    {"user": "user:bob", "relation": "blocked", "object": "doc:plan"}
+  ]
+}
