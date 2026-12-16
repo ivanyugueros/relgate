@@ -1,0 +1,41 @@
+package relgate
+
+import (
+	"os"
+	"strings"
+	"testing"
+)
+
+func TestConformance(t *testing.T) {
+	data, err := os.ReadFile("../tests/cases.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, line := range strings.Split(strings.TrimSpace(string(data)), "\n") {
+		if strings.HasPrefix(line, "//") {
+			continue
+		}
+		w := strings.Split(strings.TrimSuffix(line, "\r"), "|")
+		e, err := Compile(strings.ReplaceAll(w[0], ";", "\n"), strings.ReplaceAll(w[1], ";", "\n"))
+		var got string
+		if err != nil {
+			got = "reject|||" + err.Error()
+		} else {
+			q := strings.Fields(w[2])
+			attrs := map[string]string{}
+			for _, a := range strings.Fields(w[3]) {
+				k, v, _ := strings.Cut(a, "=")
+				attrs[k] = v
+			}
+			d := e.Check(q[0], q[1], q[2], attrs)
+			result := "deny"
+			if d.Allowed {
+				result = "allow"
+			}
+			got = strings.Join([]string{result, strings.Join(d.Permits, ","), strings.Join(d.Forbids, ","), d.Error}, "|")
+		}
+		if want := strings.Join(w[4:], "|"); got != want {
+			t.Errorf("line %d: got %s want %s", i+1, got, want)
+		}
+	}
+}

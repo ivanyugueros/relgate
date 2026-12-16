@@ -1,0 +1,5 @@
+user:alice member group:staff
+group:staff#member viewer folder:work
+folder:work parent doc:plan
+user:bob editor doc:plan
+user:bob blocked doc:plan

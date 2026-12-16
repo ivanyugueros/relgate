@@ -1,0 +1,38 @@
+// policy|tuples|principal action resource|attrs|result|permits|forbids|error
+||user:a read doc:d||deny|||
+permit any * *||user:a read doc:d||allow|any||
+permit a read doc||user:a edit doc:d||deny|||
+permit a read doc||user:a read folder:d||deny|||
+permit a read doc when rel viewer|user:a viewer doc:d|user:a read doc:d||allow|a||
+permit a read doc when rel viewer|user:b viewer doc:d|user:a read doc:d||deny|||
+permit a read doc when rel viewer|user:a viewer doc:e|user:a read doc:d||deny|||
+permit a read doc when rel viewer|group:a#member viewer doc:d;group:b#member member group:a;user:a member group:b|user:a read doc:d||allow|a||
+permit a read doc when rel viewer|group:a#member viewer doc:d;group:b#member member group:a;group:a#member member group:b|user:a read doc:d||deny|||
+derive doc viewer editor;permit a read doc when rel viewer|user:a editor doc:d|user:a read doc:d||allow|a||
+derive doc viewer viewer from parent;derive folder viewer owner;permit a read doc when rel viewer|folder:f parent doc:d;user:a owner folder:f|user:a read doc:d||allow|a||
+derive doc viewer viewer from parent;permit a read doc when rel viewer|folder:f#member parent doc:d;user:a viewer folder:f|user:a read doc:d||deny|||
+derive doc a b;derive doc b a;permit a read doc when rel a||user:a read doc:d||deny|||
+derive doc a b;derive doc b a;permit a read doc when rel a|user:a b doc:d|user:a read doc:d||allow|a||
+forbid f * *;permit b read doc;permit a read doc;forbid g read *||user:a read doc:d||deny|b,a|f,g|
+permit a read doc;forbid f * * when rel blocked|user:a blocked doc:d|user:a read doc:d||deny|a|f|
+permit a read doc when principal == user:a and resource != doc:e||user:a read doc:d||allow|a||
+permit a read doc when principal.tenant == resource.tenant and context.mfa == true||user:a read doc:d|principal.tenant=x resource.tenant=x context.mfa=true|allow|a||
+permit a read doc when principal.tenant == resource.tenant||user:a read doc:d|principal.tenant=x resource.tenant=y|deny|||
+permit a read doc;forbid f * * when context.mfa != true||user:a read doc:d||deny|a||missing attribute
+permit a read doc;forbid f * * when rel bad and context.mfa != true||user:a read doc:d||deny|a||missing attribute
+permit a read doc;forbid f edit * when context.mfa != true||user:a read doc:d||allow|a||
+permit a read doc when principal == user:a||user:b read doc:d|principal=user:a|deny|||
+permit a * *||broken read doc:d||deny|||invalid request
+permit a * *||user:a * doc:d||deny|||invalid request
+ // comment;  permit x read doc | // stuff|user:a read doc:d||allow|x||
+permit x read doc;forbid x read doc||||reject|||invalid policy line 2
+allow x * *||||reject|||invalid policy line 1
+permit x * * when||||reject|||invalid policy line 1
+permit x * * when rel a or rel b||||reject|||invalid policy line 1
+permit x * * when foo.bar == true||||reject|||invalid policy line 1
+permit x * * when principal = user:a||||reject|||invalid policy line 1
+derive doc a b from||||reject|||invalid policy line 1
+derive * a b||||reject|||invalid policy line 1
+|user:a viewer doc:d;group:a# viewer doc:d|||reject|||invalid tuple line 2
+|user:a viewer doc:d#bad|||reject|||invalid tuple line 1
+|user:a viewer|||reject|||invalid tuple line 1
