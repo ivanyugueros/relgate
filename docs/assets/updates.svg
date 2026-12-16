@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="387" viewBox="0 0 880 387" role="img" aria-labelledby="title desc">
+<title id="title">Reads and writes on a wide graph</title>
+<desc id="desc">1 million tuples · 10,000 direct viewers. Logarithmic scale in microseconds. Lower is faster.</desc>
+<rect width="880" height="387" rx="18" fill="#0d1d32"/>
+<g font-family="DejaVu Sans, sans-serif">
+<text x="24" y="37" text-anchor="start" font-size="23" font-weight="700" fill="#f3f8ff">Reads and writes on a wide graph</text>
+<text x="24" y="64" text-anchor="start" font-size="15" font-weight="400" fill="#bdd0e3">1 million tuples · 10,000 direct viewers</text>
+<text x="854" y="36" text-anchor="end" font-size="15" font-weight="700" fill="#60edc8">Lower is faster</text>
+<text x="854" y="64" text-anchor="end" font-size="15" font-weight="400" fill="#bdd0e3">µs · log scale</text>
+<rect x="12" y="131" width="856" height="38" rx="6" fill="#162b43"/>
+<text x="24" y="155" text-anchor="start" font-size="16" font-weight="700" fill="#7ec2ff">Relgate Rust</text>
+<text x="24" y="195" text-anchor="start" font-size="16" font-weight="700" fill="#60edc8">Prepared Rust</text>
+<rect x="12" y="211" width="856" height="38" rx="6" fill="#162b43"/>
+<text x="24" y="235" text-anchor="start" font-size="16" font-weight="700" fill="#7ec2ff">Relgate Go</text>
+<text x="24" y="275" text-anchor="start" font-size="16" font-weight="700" fill="#60edc8">Prepared Go</text>
+<rect x="12" y="291" width="856" height="38" rx="6" fill="#162b43"/>
+<text x="24" y="315" text-anchor="start" font-size="16" font-weight="700" fill="#7ec2ff">Relgate JVM</text>
+<text x="24" y="355" text-anchor="start" font-size="16" font-weight="700" fill="#60edc8">Prepared JVM</text>
+<text x="186" y="99" text-anchor="start" font-size="17" font-weight="700" fill="#f3f8ff">Median check</text>
+<text x="186" y="122" text-anchor="middle" font-size="12" font-weight="400" fill="#bdd0e3">0.1</text>
+<path d="M186 130V369" stroke="#39506a"/>
+<text x="229" y="122" text-anchor="middle" font-size="12" font-weight="400" fill="#bdd0e3">1</text>
+<path d="M229 130V369" stroke="#39506a"/>
+<text x="273" y="122" text-anchor="middle" font-size="12" font-weight="400" fill="#bdd0e3">10</text>
+<path d="M273 130V369" stroke="#39506a"/>
+<text x="316" y="122" text-anchor="middle" font-size="12" font-weight="400" fill="#bdd0e3">100</text>
+<path d="M316 130V369" stroke="#39506a"/>
+<text x="360" y="122" text-anchor="middle" font-size="12" font-weight="400" fill="#bdd0e3">1k</text>
+<path d="M360 130V369" stroke="#39506a"/>
+<text x="404" y="122" text-anchor="middle" font-size="12" font-weight="400" fill="#bdd0e3">10k</text>
+<path d="M404 130V369" stroke="#39506a"/>
+<circle cx="315.66" cy="150" r="6" fill="#7ec2ff"/>
+<text x="508" y="155" text-anchor="end" font-size="16" font-weight="400" fill="#f3f8ff">94.139</text>
+<circle cx="210.77" cy="190" r="6" fill="#60edc8"/>
+<text x="508" y="195" text-anchor="end" font-size="16" font-weight="400" fill="#f3f8ff">0.370</text>
+<circle cx="315.41" cy="230" r="6" fill="#7ec2ff"/>
+<text x="508" y="235" text-anchor="end" font-size="16" font-weight="400" fill="#f3f8ff">92.938</text>
+<circle cx="204.88" cy="270" r="6" fill="#60edc8"/>
+<text x="508" y="275" text-anchor="end" font-size="16" font-weight="400" fill="#f3f8ff">0.271</text>
+<circle cx="317.38" cy="310" r="6" fill="#7ec2ff"/>
+<text x="508" y="315" text-anchor="end" font-size="16" font-weight="400" fill="#f3f8ff">103.112</text>
+<circle cx="236.40" cy="350" r="6" fill="#60edc8"/>
+<text x="508" y="355" text-anchor="end" font-size="16" font-weight="400" fill="#f3f8ff">1.432</text>
+<text x="531" y="99" text-anchor="start" font-size="17" font-weight="700" fill="#f3f8ff">Median update</text>
+<text x="531" y="122" text-anchor="middle" font-size="12" font-weight="400" fill="#bdd0e3">0.1</text>
+<path d="M531 130V369" stroke="#39506a"/>
+<text x="574" y="122" text-anchor="middle" font-size="12" font-weight="400" fill="#bdd0e3">1</text>
+<path d="M574 130V369" stroke="#39506a"/>
+<text x="618" y="122" text-anchor="middle" font-size="12" font-weight="400" fill="#bdd0e3">10</text>
+<path d="M618 130V369" stroke="#39506a"/>
+<text x="661" y="122" text-anchor="middle" font-size="12" font-weight="400" fill="#bdd0e3">100</text>
+<path d="M661 130V369" stroke="#39506a"/>
+<text x="705" y="122" text-anchor="middle" font-size="12" font-weight="400" fill="#bdd0e3">1k</text>
+<path d="M705 130V369" stroke="#39506a"/>
+<text x="749" y="122" text-anchor="middle" font-size="12" font-weight="400" fill="#bdd0e3">10k</text>
+<path d="M749 130V369" stroke="#39506a"/>
+<circle cx="636.48" cy="150" r="6" fill="#7ec2ff"/>
+<text x="853" y="155" text-anchor="end" font-size="16" font-weight="400" fill="#f3f8ff">26.259</text>
+<circle cx="708.99" cy="190" r="6" fill="#60edc8"/>
+<text x="853" y="195" text-anchor="end" font-size="16" font-weight="400" fill="#f3f8ff">1209.057</text>
+<circle cx="634.27" cy="230" r="6" fill="#7ec2ff"/>
+<text x="853" y="235" text-anchor="end" font-size="16" font-weight="400" fill="#f3f8ff">23.364</text>
+<circle cx="702.80" cy="270" r="6" fill="#60edc8"/>
+<text x="853" y="275" text-anchor="end" font-size="16" font-weight="400" fill="#f3f8ff">871.679</text>
+<circle cx="646.28" cy="310" r="6" fill="#7ec2ff"/>
+<text x="853" y="315" text-anchor="end" font-size="16" font-weight="400" fill="#f3f8ff">44.055</text>
+<circle cx="687.25" cy="350" r="6" fill="#60edc8"/>
+<text x="853" y="355" text-anchor="end" font-size="16" font-weight="400" fill="#f3f8ff">383.356</text>
+</g>
+</svg>

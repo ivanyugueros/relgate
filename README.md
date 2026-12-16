@@ -10,7 +10,7 @@
   <a href="#quick-start">Quick start</a> ·
   <a href="SPEC.md">Language guide</a> ·
   <a href="#embed">SDK examples</a> ·
-  <a href="bench/README.md">Benchmarks</a> ·
+  <a href="#performance">Benchmarks</a> ·
   <a href="service/README.md">Service</a> ·
   <a href="LICENSE">MIT license</a>
 </p>
@@ -188,7 +188,23 @@ Rust applications can create `relgate::pool::CheckPool::new(Arc::new(store), 4, 
 
 ## Performance
 
-[Compare Relgate with Cedar and OpenFGA](bench/README.md) on direct grants, one group and 50 nested groups. The benchmark times checks after compilation. The [revocation measurements](bench/README.md#revocations-and-queued-checks) show how preparing a frequently checked relation shifts work from reads to updates.
+### How much does group depth matter?
+
+On a chain of 50 groups, Cedar checked access faster than all three Relgate engines walking the graph on demand. **Prepared** rows show Relgate with membership precomputed for the same document. That brought check times below 0.4 µs in all three runtimes on this workload.
+
+![Microseconds per check for direct access, one group and 50 groups. At 50 groups, prepared Relgate took 0.232–0.374 µs, Cedar 1.676 µs and OpenFGA 621.217 µs.](docs/assets/checks.svg)
+
+Each grid step to the right means **10× more time**. One caller alternated allowed and denied checks on a fixed document. These local measurements exclude compilation and network calls. Cedar used a prebuilt hierarchy and OpenFGA used its in-memory resolver.
+
+[Comparison table and methodology](bench/README.md#comparison-with-cedar-and-openfga) · [Raw samples](bench/results.csv)
+
+### What does preparation cost on updates?
+
+With 10,000 direct viewers and a nested group, the Rust median check fell from 94.139 to 0.370 µs. Rebuilding the index on each revocation or restoration raised the median update from 26.259 µs to 1.209 ms. Go and the JVM showed the same tradeoff.
+
+![Median check and update times on one million tuples. Preparing membership made checks faster and updates slower across Rust, Go and the JVM.](docs/assets/updates.svg)
+
+[Revocation tests and latency tables](bench/README.md#revocations-and-queued-checks) · [Raw measurements](bench/churn.csv) · [Reproduce the benchmarks](bench/README.md#reproduce)
 
 ## Mapping existing systems
 
