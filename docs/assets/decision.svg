@@ -10,19 +10,26 @@
   <path fill="#ffda00" d="M0 0H191L174 17H87L60 44V68L34 94H0ZM840 208H634L655 187H761L817 131H840Z"/>
   <path fill="url(#dots)" d="M0 0H139L43 96H0ZM840 208H687L777 118H840Z"/>
   <path d="M0 16H40L56 0M840 193H807L792 208" stroke="#fff" stroke-width="4" fill="none"/>
+  <g stroke="#151515" fill="white" stroke-width="2">
+    <path d="M82 77V89M82 175V187"/>
+    <circle cx="82" cy="89" r="4"/><circle cx="82" cy="187" r="4"/>
+  </g>
+  <g font-size="13" font-family="DejaVu Sans Mono,monospace">
+    <text x="94" y="94">mfa=true</text><text x="94" y="192">mfa=true</text>
+  </g>
   <path d="M0 104H840" stroke="#cecec8"/>
-  <g stroke="#161616" stroke-width="2" fill="none" stroke-linejoin="round">
+  <g stroke="#151515" stroke-width="2" fill="none" stroke-linejoin="round">
     <path d="M140 56H235m-7-6 7 6-7 6M329 56H442m-7-6 7 6-7 6M536 56H649m-7-6 7 6-7 6"/>
     <path d="M140 154H222L232 144H268L278 154H500L510 164H546L556 154H649m-7-6 7 6-7 6"/>
   </g>
-  <g fill="#fff" stroke="#161616">
+  <g fill="#fff" stroke="#151515">
     <rect x="26" y="35" rx="4" width="112" height="42"/>
     <rect x="26" y="133" rx="4" width="112" height="42"/>
     <rect x="239" y="35" rx="4" width="88" height="42"/>
     <rect x="446" y="35" rx="4" width="88" height="42"/>
   </g>
   <g text-anchor="middle" font-family="DejaVu Sans, sans-serif">
-    <g fill="#161616" font-size="15" font-weight="bold">
+    <g fill="#151515" font-size="15" font-weight="bold">
       <text x="82" y="62">user:1042</text>
       <text x="82" y="160">user:2087</text>
       <text x="283" y="62">Staff</text>
@@ -33,12 +40,12 @@
       <text x="386" y="45">viewer</text>
       <text x="593" y="45">parent</text>
       <text x="386" y="143">editor</text>
-      <text x="386" y="180" fill="#161616">explicit block</text>
+      <text x="386" y="180" fill="#151515">explicit block</text>
     </g>
     <g font-size="18" font-weight="bold">
       <rect x="654" y="35" rx="4" width="160" height="42" fill="#ffda00"/>
-      <text x="734" y="62" fill="#161616">Plan · Allow</text>
-      <rect x="654" y="133" rx="4" width="160" height="42" fill="#161616"/>
+      <text x="734" y="62" fill="#151515">Plan · Allow</text>
+      <rect x="654" y="133" rx="4" width="160" height="42" fill="#151515"/>
       <text x="734" y="160" fill="#ffffff">Plan · Deny</text>
     </g>
   </g>

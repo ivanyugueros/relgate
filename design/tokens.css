@@ -1,0 +1,18 @@
+/* Relgate design tokens. Night theme: set data-theme="dark" on <html>. */
+:root,[data-theme="light"]{--ground:#ffffff;--surface:#f7f7f4;--raised:#ffffff;--ink:#151515;--ink-soft:#515151;--line:#deded9;--line-strong:#737373;--yellow:#ffda00;--yellow-deep:#c39600;--yellow-tint:#fff7bd;--on-yellow:#151515;--on-yellow-trace:#ffffff;--accent-text:#7a5e00;--focus:#151515;--allow:var(--yellow);--deny:#151515;--on-deny:#ffffff;--error:#a93528;--syntax-keyword:var(--ink);--syntax-declaration:var(--ink-soft);--syntax-field:var(--accent-text);--syntax-relation:var(--ink);--syntax-constant:#8f3a00;--syntax-comment:#666660;}
+[data-theme="dark"]{--ground:#151515;--surface:#1f1f1e;--raised:#292927;--ink:#ffffff;--ink-soft:#c9c9c4;--line:#3d3d3a;--line-strong:#8f8f8a;--yellow:#ffda00;--yellow-deep:#c39600;--yellow-tint:#3b3510;--on-yellow:#151515;--on-yellow-trace:#ffffff;--accent-text:#ffda00;--focus:#ffffff;--allow:var(--yellow);--deny:#ffffff;--on-deny:#151515;--error:#ff9d8f;--syntax-keyword:var(--ink);--syntax-declaration:var(--ink-soft);--syntax-field:var(--accent-text);--syntax-relation:var(--ink);--syntax-constant:#ffb685;--syntax-comment:#a3a39c;}
+:root{--space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-6:24px;--space-8:32px;--space-12:48px;--space-20:80px;--radius-none:0px;--radius-sm:4px;--radius-md:6px;--stroke-hair:1px;--stroke-trace:2px;--stroke-light:3px;--stroke-bold:5px;--duration-quick:120ms;--duration-trace:400ms;--duration-decision:160ms;--ease-trace:cubic-bezier(0.4, 0, 0.2, 1);--font-sans:"DejaVu Sans", Verdana, sans-serif;--font-mono:"DejaVu Sans Mono", Menlo, Consolas, monospace;}
+.display{font-family:var(--font-sans);font-size:56px;line-height:58px;font-weight:700;letter-spacing:-0.06em}
+.title{font-family:var(--font-sans);font-size:34px;line-height:40px;font-weight:700;letter-spacing:-0.04em}
+.heading{font-family:var(--font-sans);font-size:23px;line-height:30px;font-weight:700;letter-spacing:-0.02em}
+.subheading{font-family:var(--font-sans);font-size:18px;line-height:26px;font-weight:700;letter-spacing:normal}
+.lead{font-family:var(--font-sans);font-size:18px;line-height:30px;font-weight:400;letter-spacing:normal}
+.body{font-family:var(--font-sans);font-size:15px;line-height:25px;font-weight:400;letter-spacing:normal}
+.label{font-family:var(--font-sans);font-size:14px;line-height:20px;font-weight:700;letter-spacing:normal}
+.caption{font-family:var(--font-sans);font-size:13px;line-height:20px;font-weight:400;letter-spacing:normal}
+.code{font-family:var(--font-mono);font-size:14px;line-height:24px;font-weight:400;letter-spacing:normal}
+.code-small{font-family:var(--font-mono);font-size:13px;line-height:20px;font-weight:400;letter-spacing:normal}
+@font-face{font-family:"DejaVu Sans";src:url(fonts/DejaVuSans.woff);font-weight:400}
+@font-face{font-family:"DejaVu Sans";src:url(fonts/DejaVuSans-Bold.woff);font-weight:700}
+@font-face{font-family:"DejaVu Sans Mono";src:url(fonts/DejaVuSansMono.woff);font-weight:400}
+@font-face{font-family:"DejaVu Sans Mono";src:url(fonts/DejaVuSansMono-Bold.woff);font-weight:700}
