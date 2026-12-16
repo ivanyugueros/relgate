@@ -1,0 +1,22 @@
+|group:g parent doc:a
+|group:h parent doc:b
+|group:h#member member group:g
+|group:g#member member group:h
+|user:a member group:h
+user:a member group:h|user:b member group:g
+|user:b member group:g
+|user:c v doc:a
+|user:a v doc:a
+user:c v doc:a|user:c v doc:a
+group:g parent doc:a|group:k parent doc:a
+|user:a member group:k
+user:b member group:g|
+group:g#member member group:h|user:c member group:h
+group:k parent doc:a|group:h parent doc:a
+user:c member group:h|
+user:a v doc:a|
+user:c v doc:a|
+|user:b member group:h
+group:h parent doc:b|
+user:b member group:h|user:b member group:h
+|group:h parent doc:b

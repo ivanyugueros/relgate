@@ -188,7 +188,7 @@ Use Rust `Store::new`, Go `NewStore` or Java `new Engine.Store(engine)` to hold 
 
 Updates copy only the affected partitions of a 256-part relationship index and share untouched subject lists and policy data.
 
-For a frequently checked object, add `prepare doc:plan viewer 100000` before the first rule or derivation. This builds a membership index for that specific lookup. The last number limits traversal work per index. Larger graphs fall back to ordinary traversal. Each update rebuilds all requested indexes before publication, including changes to nested groups. [Measure the write cost](bench/README.md#revocations-and-queued-checks) before enabling this on frequently updated data.
+For a frequently checked object, add `prepare doc:plan viewer 100000` before the first rule or derivation. This builds a membership index for that specific lookup. The last number limits traversal work per index. Larger graphs fall back to ordinary traversal. An update rebuilds indexes that depend on the changed relationships before publishing the new snapshot. This includes nested group changes and new grants on previously empty paths. [Measure the write cost](bench/README.md#revocations-and-queued-checks) before enabling this on frequently updated data.
 
 Rust applications can create `relgate::pool::CheckPool::new(Arc::new(store), 4, 128)` for four workers and 128 waiting jobs. Pass a `pool::Request` to `try_submit` and use `recv_timeout` on the returned receiver. Deny on overload, disconnection or timeout. Each job takes its snapshot when a worker starts it. An in-flight check can finish on the previous snapshot. Dropping the pool drains accepted jobs and joins workers.
 
@@ -208,7 +208,7 @@ Each panel starts at zero and uses the linear scale shown at its top right. Open
 
 ### What does preparation cost on updates?
 
-With 10,000 direct viewers and a nested group, the Rust median check fell from 94.139 to 0.370 µs. Rebuilding the index on each revocation or restoration raised the median update from 26.259 µs to 1.209 ms. Go and the JVM showed the same tradeoff.
+In the original single-index benchmark with 10,000 direct viewers and a nested group, the Rust median check fell from 94.139 to 0.370 µs. Rebuilding the index on each revocation or restoration raised the median update from 26.259 µs to 1.209 ms. Go and the JVM showed the same tradeoff.
 
 ![Median check and update times on one million tuples. Preparing membership made checks faster and updates slower across Rust, Go and the JVM.](docs/assets/updates.svg)
 

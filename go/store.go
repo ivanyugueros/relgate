@@ -98,9 +98,30 @@ func (s *Store) Update(remove, add string) error {
 		}); err != nil {
 			return err
 		}
-		next.prepare()
+		dirty := map[key]bool{}
+		for k := range touched {
+			if roots := old.dependents[k]; len(roots) > 0 && !sameSubjects(old.edges.get(k), next.edges.get(k)) {
+				for _, root := range roots {
+					dirty[root] = true
+				}
+			}
+		}
+		next.prepare(dirty)
 		if s.current.CompareAndSwap(old, &next) {
 			return nil
 		}
 	}
+}
+
+// Order matters because the request budget counts visited edges.
+func sameSubjects(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i, s := range a {
+		if s != b[i] {
+			return false
+		}
+	}
+	return true
 }

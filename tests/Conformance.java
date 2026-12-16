@@ -3,6 +3,28 @@ import java.util.*;
 import relgate.Engine;
 
 class Conformance {
+    static void preparedUpdates() throws Exception {
+        var updates = Files.readAllLines(Path.of("tests/updates.txt"));
+        for (int cap : List.of(1,100)) for (int limit : List.of(4,100)) {
+            String policy = "limit " + limit + "\nderive doc v member from parent\npermit p read doc when rel v";
+            String indexed = "prepare doc:a v " + cap + "\nprepare doc:b v " + cap + "\n" + policy;
+            var store = new Engine.Store(Engine.compile(indexed,""));
+            var tuples = new LinkedHashSet<String>();
+            for (String line : updates) {
+                String[] pair = line.split("[|]", -1);
+                tuples.remove(pair[0]);
+                if (!pair[1].isEmpty()) tuples.add(pair[1]);
+                store.update(pair[0],pair[1]);
+                var fresh = Engine.compile(policy,String.join("\n",tuples));
+                for (String doc : List.of("doc:a","doc:b")) for (String user : List.of("user:a","user:b","user:c")) {
+                    var actual = store.snapshot().check(user,"read",doc,Map.of());
+                    if (!actual.equals(fresh.check(user,"read",doc,Map.of())))
+                        throw new AssertionError(line + " " + doc + " " + user);
+                }
+            }
+        }
+    }
+
     static String run(String[] w) {
         Engine e;
         try {
@@ -22,6 +44,7 @@ class Conformance {
     }
 
     public static void main(String[] args) throws Exception {
+        preparedUpdates();
         int count = 0;
         Engine old = Engine.compile("prepare doc:d v 100\npermit p read doc when rel v","user:a v doc:d");
         Engine.Store store = new Engine.Store(old);
