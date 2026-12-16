@@ -1,37 +1,45 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 208" width="840" height="208" role="img" aria-labelledby="title desc">
   <title id="title">Who can read the plan?</title>
   <desc id="desc">Alice belongs to Staff, which can view Work. The plan inherits that access. Bob edits the plan but is explicitly blocked.</desc>
-  <rect width="840" height="208" rx="18" fill="#0d1d32"/>
-  <path d="M26 104H814" stroke="#2a4057"/>
-  <g stroke="#86a4bf" stroke-width="2" fill="none" stroke-linejoin="round">
+  <rect width="840" height="208" fill="#ffffff"/>
+  <defs>
+    <pattern id="dots" width="10" height="10" patternUnits="userSpaceOnUse">
+      <circle cx="5" cy="5" r="1" fill="#151515" opacity=".2"/>
+    </pattern>
+  </defs>
+  <path fill="#ffda00" d="M0 0H191L174 17H87L60 44V68L34 94H0ZM840 208H634L655 187H761L817 131H840Z"/>
+  <path fill="url(#dots)" d="M0 0H139L43 96H0ZM840 208H687L777 118H840Z"/>
+  <path d="M0 16H40L56 0M840 193H807L792 208" stroke="#fff" stroke-width="4" fill="none"/>
+  <path d="M0 104H840" stroke="#cecec8"/>
+  <g stroke="#161616" stroke-width="2" fill="none" stroke-linejoin="round">
     <path d="M122 56H235m-7-6 7 6-7 6M329 56H442m-7-6 7 6-7 6M536 56H649m-7-6 7 6-7 6"/>
-    <path d="M122 154H649m-7-6 7 6-7 6"/>
+    <path d="M122 154H222L232 144H268L278 154H500L510 164H546L556 154H649m-7-6 7 6-7 6"/>
   </g>
-  <g fill="#1e3751" stroke="#446481">
-    <rect x="26" y="35" rx="21" width="94" height="42"/>
-    <rect x="26" y="133" rx="21" width="94" height="42"/>
-    <rect x="239" y="35" rx="8" width="88" height="42"/>
-    <rect x="446" y="35" rx="8" width="88" height="42"/>
+  <g fill="#fff" stroke="#161616">
+    <rect x="26" y="35" rx="4" width="94" height="42"/>
+    <rect x="26" y="133" rx="4" width="94" height="42"/>
+    <rect x="239" y="35" rx="4" width="88" height="42"/>
+    <rect x="446" y="35" rx="4" width="88" height="42"/>
   </g>
   <g text-anchor="middle" font-family="DejaVu Sans, sans-serif">
-    <g fill="#f3f8ff" font-size="18" font-weight="bold">
+    <g fill="#161616" font-size="18" font-weight="bold">
       <text x="73" y="62">Alice</text>
       <text x="73" y="160">Bob</text>
       <text x="283" y="62">Staff</text>
       <text x="490" y="62">Work</text>
     </g>
-    <g fill="#c0d3e6" font-size="16">
+    <g fill="#333" font-size="16">
       <text x="179" y="45">member</text>
       <text x="386" y="45">viewer</text>
       <text x="593" y="45">parent</text>
       <text x="386" y="143">editor</text>
-      <text x="386" y="180" fill="#ffa8aa">also blocked</text>
+      <text x="386" y="180" fill="#161616">also blocked</text>
     </g>
     <g font-size="18" font-weight="bold">
-      <rect x="654" y="35" rx="8" width="160" height="42" fill="#123f40"/>
-      <text x="734" y="62" fill="#66efcd">Plan · Allow</text>
-      <rect x="654" y="133" rx="8" width="160" height="42" fill="#492739"/>
-      <text x="734" y="160" fill="#ffb5b7">Plan · Deny</text>
+      <rect x="654" y="35" rx="4" width="160" height="42" fill="#ffda00"/>
+      <text x="734" y="62" fill="#161616">Plan · Allow</text>
+      <rect x="654" y="133" rx="4" width="160" height="42" fill="#161616"/>
+      <text x="734" y="160" fill="#ffffff">Plan · Deny</text>
     </g>
   </g>
 </svg>

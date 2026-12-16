@@ -1,7 +1,4 @@
-<p align="center">
-  <img src="docs/assets/relgate.svg" width="104" height="104" alt="">
-</p>
-<h1 align="center">Relgate</h1>
+<h1 align="center"><img src="docs/assets/banner.svg" width="960" alt="Relgate"></h1>
 <p align="center">
   <strong>One authorization policy for Rust, Go, Java and Kotlin.</strong><br>
   Combine relationships, resource attributes and request context in a local access check.
