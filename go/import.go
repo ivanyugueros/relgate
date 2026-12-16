@@ -32,10 +32,11 @@ func ImportTuples(source string) (string, error) {
 	return out.String(), nil
 }
 
-var exactCedar = regexp.MustCompile(`^(permit|forbid)\s*\(\s*principal\s*==\s*([A-Za-z_][A-Za-z0-9_]*)::"([A-Za-z0-9_-]+)"\s*,\s*action\s*==\s*Action::"([A-Za-z0-9_-]+)"\s*,\s*resource\s*==\s*([A-Za-z_][A-Za-z0-9_]*)::"([A-Za-z0-9_-]+)"\s*\)\s*;`)
+// Anchored at the next statement. Unrecognized tails must fail the entire file.
+var cedarScope = regexp.MustCompile(`^(permit|forbid)\s*\(\s*principal(?:\s*==\s*([A-Za-z_][A-Za-z0-9_]*)::"([A-Za-z0-9_-]+)")?\s*,\s*action(?:\s*==\s*Action::"([A-Za-z0-9_-]+)")?\s*,\s*resource(?:(?:\s*==\s*([A-Za-z_][A-Za-z0-9_]*)::"([A-Za-z0-9_-]+)")|(?:\s+is\s+([A-Za-z_][A-Za-z0-9_]*)))?\s*\)\s*;`)
 
-// ImportCedar translates only exact principal/action/resource triples.
-// Refuse unconsumed input, including annotations and conditional clauses.
+// ImportCedar accepts bare or equality-constrained scopes and resource type
+// filters. No condition, hierarchy, annotation or template is silently dropped.
 func ImportCedar(source string) (string, error) {
 	var out strings.Builder
 	for i := 1; ; i++ {
@@ -43,11 +44,32 @@ func ImportCedar(source string) (string, error) {
 		if source == "" {
 			break
 		}
-		m := exactCedar.FindStringSubmatch(source)
+		m := cedarScope.FindStringSubmatch(source)
 		if m == nil {
 			return "", fmt.Errorf("unsupported Cedar statement %d", i)
 		}
-		fmt.Fprintf(&out, "%s cedar_%d %s %s when principal == %s:%s and resource == %s:%s\n", m[1], i, m[4], m[5], m[2], m[3], m[5], m[6])
+		action, resource := m[4], m[5]
+		if action == "" {
+			action = "*"
+		}
+		if resource == "" {
+			resource = m[7]
+		}
+		if resource == "" {
+			resource = "*"
+		}
+		fmt.Fprintf(&out, "%s cedar_%d %s %s", m[1], i, action, resource)
+		var conditions []string
+		if m[2] != "" {
+			conditions = append(conditions, "principal == "+m[2]+":"+m[3])
+		}
+		if m[6] != "" {
+			conditions = append(conditions, "resource == "+m[5]+":"+m[6])
+		}
+		if len(conditions) > 0 {
+			out.WriteString(" when " + strings.Join(conditions, " and "))
+		}
+		out.WriteByte('\n')
 		source = source[len(m[0]):]
 	}
 	if _, err := Compile(out.String(), ""); err != nil {

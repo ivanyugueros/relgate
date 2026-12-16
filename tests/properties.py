@@ -24,5 +24,7 @@ with Path("build/generated.txt").open("w") as out:
         decision = "allow" if permit and not forbid else "deny"
         for order in [rules, rules[::-1]]:
             rng.shuffle(tuples)
-            print(";".join(order), ";".join(tuples + tuples[:1]), "user:a read doc:d",
-                  "", decision, permit, forbid, "", sep="|", file=out)
+            for cap in (None, 1, 1000):
+                plans = [] if cap is None else [f"prepare doc:d {r} {cap}" for r in ("viewer", "blocked")]
+                print(";".join(plans + order), ";".join(tuples + tuples[:1]), "user:a read doc:d",
+                      "", decision, permit, forbid, "", sep="|", file=out)

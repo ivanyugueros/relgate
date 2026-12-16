@@ -47,6 +47,10 @@ impl Schema {
                     .insert(name.to_string(), t.to_string())
                     .is_none()
             }
+            ["computed", k, r] if atom(k) && atom(r) => self
+                .relations
+                .insert((k.to_string(), r.to_string()), HashSet::new())
+                .is_none(),
             ["relation", k, r, types @ ..] if atom(k) && atom(r) && !types.is_empty() => {
                 let mut set = HashSet::new();
                 types.iter().all(|s| {
@@ -63,7 +67,17 @@ impl Schema {
     fn types(&self, k: &str, r: &str) -> Option<&HashSet<String>> {
         self.relations.get(&(k.into(), r.into()))
     }
-    pub fn graph(&self) -> bool {
+    pub fn preparable(&self, obj: &str, r: &str) -> bool {
+        !self.typed() || kind(obj) == self.resource && self.types(&self.resource, r).is_some()
+    }
+    pub fn graph(&self, has_derive: impl Fn(&(String, String)) -> bool) -> bool {
+        if self
+            .relations
+            .iter()
+            .any(|(k, types)| types.is_empty() && !has_derive(k))
+        {
+            return false;
+        }
         self.relations.values().flatten().all(|s| {
             s.split_once('#')
                 .is_none_or(|(t, r)| self.types(t, r).is_some())
@@ -76,7 +90,7 @@ impl Schema {
                     self.types(w[1], w[3]).is_some()
                 } else {
                     self.types(w[1], w[5]).is_some_and(|parents| {
-                        parents.iter().all(|p| self.types(p, w[3]).is_some())
+                        !parents.is_empty() && parents.iter().all(|p| self.types(p, w[3]).is_some())
                     })
                 }
     }

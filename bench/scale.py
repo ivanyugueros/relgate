@@ -16,6 +16,9 @@ with open("build/scale.tuples","w") as out:
         print(f"group:g{i}#member member group:g{i+1}",file=out)
     print("group:g49#member viewer doc:plan",file=out)
 
+if "--fixtures-only" in sys.argv:
+    sys.exit(0)
+
 commands = [["bench/rust/target/release/relgate-bench"], ["build/bench-go"],
             ["java","-Xmx4g","-cp",sys.argv[1],"Scale"]]
 with open("build/scale.csv","w") as csv:

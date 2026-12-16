@@ -28,5 +28,15 @@
     "prefix": "field",
     "body": "field ${1:context.mfa} ${2|bool,string,int,time|}",
     "description": "Relgate field"
+  },
+  "computed": {
+    "prefix": "computed",
+    "body": "computed ${1:doc} ${2:read}",
+    "description": "Relgate computed"
+  },
+  "prepare": {
+    "prefix": "prepare",
+    "body": "prepare ${1:doc:plan} ${2:viewer} ${3:100000}",
+    "description": "Relgate prepare"
   }
 }

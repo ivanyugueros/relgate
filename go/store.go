@@ -1,6 +1,27 @@
 package relgate
 
-import "sync/atomic"
+import (
+	"hash/maphash"
+	"sync/atomic"
+)
+
+// Copying an Engine copies this fixed-size directory. Each update clones
+// affected maps and lists only once before mutating them.
+type edgeTable struct {
+	seed    maphash.Seed
+	buckets [256]map[key][]string
+}
+
+func newEdges() edgeTable               { return edgeTable{seed: maphash.MakeSeed()} }
+func (t *edgeTable) slot(k key) byte    { return byte(maphash.String(t.seed, k.object)) }
+func (t *edgeTable) get(k key) []string { return t.buckets[t.slot(k)][k] }
+func (t *edgeTable) bucket(k key) map[key][]string {
+	slot := t.slot(k)
+	if t.buckets[slot] == nil {
+		t.buckets[slot] = make(map[key][]string)
+	}
+	return t.buckets[slot]
+}
 
 // Store publishes whole immutable snapshots. A Store must not be copied.
 type Store struct{ current atomic.Pointer[Engine] }
@@ -25,20 +46,29 @@ func (s *Store) Update(remove, add string) error {
 	for {
 		old := s.Snapshot()
 		next := *old
-		next.edges = make(map[key][]string, len(old.edges))
-		for k, v := range old.edges {
-			next.edges[k] = v
-		}
+		var copied [256]bool
 		touched := map[key]bool{}
-		edit := func(k key) []string {
+		edit := func(k key) map[key][]string {
+			i := old.edges.slot(k)
+			if !copied[i] {
+				orig := old.edges.buckets[i]
+				dst := make(map[key][]string, len(orig))
+				for k, v := range orig {
+					dst[k] = v
+				}
+				next.edges.buckets[i] = dst
+				copied[i] = true
+			}
+			bucket := next.edges.buckets[i]
 			if !touched[k] {
-				next.edges[k] = append([]string(nil), old.edges[k]...)
+				bucket[k] = append([]string(nil), bucket[k]...)
 				touched[k] = true
 			}
-			return next.edges[k]
+			return bucket
 		}
 		if err := old.eachTuple(remove, func(k key, v string) {
-			current := edit(k)
+			bucket := edit(k)
+			current := bucket[k]
 			out := current[:0]
 			for _, a := range current {
 				if a != v {
@@ -49,24 +79,26 @@ func (s *Store) Update(remove, add string) error {
 				current[i] = ""
 			}
 			if len(out) == 0 {
-				delete(next.edges, k)
+				delete(bucket, k)
 			} else {
-				next.edges[k] = out
+				bucket[k] = out
 			}
 		}); err != nil {
 			return err
 		}
 		if err := old.eachTuple(add, func(k key, v string) {
-			current := edit(k)
+			bucket := edit(k)
+			current := bucket[k]
 			for _, a := range current {
 				if a == v {
 					return
 				}
 			}
-			next.edges[k] = append(current, v)
+			bucket[k] = append(current, v)
 		}); err != nil {
 			return err
 		}
+		next.prepare()
 		if s.current.CompareAndSwap(old, &next) {
 			return nil
 		}

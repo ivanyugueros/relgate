@@ -1,3 +1,5 @@
+mod churn;
+mod migration;
 mod scale;
 use cedar_policy::{Authorizer, Context, Decision, Entities, PolicySet, Request};
 use relgate::Engine;
@@ -18,6 +20,12 @@ fn measure(name: &str, case: &str, mut check: impl FnMut(usize) -> bool) {
     }
 }
 fn main() {
+    if std::env::var_os("RELGATE_MIGRATION").is_some() {
+        return migration::run();
+    }
+    if std::env::var_os("RELGATE_CHURN").is_some() {
+        return churn::run();
+    }
     if std::env::var("RELGATE_SCALE").as_deref() == Ok("1") {
         return scale::run();
     }
@@ -56,6 +64,16 @@ fn main() {
                 .unwrap();
         let attrs = HashMap::new();
         measure("Relgate Rust", case, |i| {
+            let d = engine.check(["user:alice", "user:bob"][i], "read", "doc:plan", &attrs);
+            assert!(d.error.is_none());
+            d.allowed
+        });
+        let engine = Engine::compile(
+            &std::fs::read_to_string("build/prepared.rg").unwrap(),
+            &std::fs::read_to_string(format!("build/{case}.tuples")).unwrap(),
+        )
+        .unwrap();
+        measure("Prepared Rust", case, |i| {
             let d = engine.check(["user:alice", "user:bob"][i], "read", "doc:plan", &attrs);
             assert!(d.error.is_none());
             d.allowed

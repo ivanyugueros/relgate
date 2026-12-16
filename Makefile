@@ -29,6 +29,7 @@ kotlin: build/relgate.jar
 
 .PHONY: benchmark
 benchmark: build/relgate.jar
+	python3 bench/prepare.py
 	cd bench/rust && cargo build --release --locked
 	cd bench/go && go build -mod=readonly -o ../../build/bench-go .
 	javac --release 17 -cp $< -d build/test bench/Bench.java
@@ -77,3 +78,25 @@ playground:
 	mkdir -p build
 	cd go && GOOS=js GOARCH=wasm go build -trimpath -ldflags="-s -w" -o ../build/relgate.wasm ./cmd/playground
 	python3 playground/package.py "$$(go env GOROOT)"
+
+.PHONY: churn
+churn: build/relgate.jar
+	cd bench/rust && cargo build --release --locked
+	cd bench/go && go build -mod=readonly -o ../../build/bench-go .
+	javac --release 17 -cp $< -d build/test bench/Churn.java
+	python3 bench/scale.py --fixtures-only
+	python3 bench/churn.py $<:$(JACKSON):build/test
+
+.PHONY: migration migration-replay
+migration: cli
+	cd bench/rust && cargo build --release --locked
+	cd bench/go && go build -mod=readonly -o ../../build/bench-go .
+	RELGATE_MIGRATION=1 bench/rust/target/release/relgate-bench >build/cedar.expected
+	RELGATE_MIGRATION=1 build/bench-go >build/openfga.expected
+	diff -u tests/cedar.expected build/cedar.expected
+	diff -u tests/openfga.expected build/openfga.expected
+	$(MAKE) migration-replay
+
+migration-replay: cli
+	python3 tests/migrate.py
+	RELGATE_CASES="$(CURDIR)/build/migration.txt" $(MAKE) rust go jvm

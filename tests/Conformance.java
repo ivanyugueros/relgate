@@ -23,7 +23,7 @@ class Conformance {
 
     public static void main(String[] args) throws Exception {
         int count = 0;
-        Engine old = Engine.compile("permit p read doc when rel v","user:a v doc:d");
+        Engine old = Engine.compile("prepare doc:d v 100\npermit p read doc when rel v","user:a v doc:d");
         Engine.Store store = new Engine.Store(old);
         try { store.update("user:a v doc:d","bad"); throw new AssertionError(); }
         catch (IllegalArgumentException expected) { if (store.snapshot() != old) throw new AssertionError(); }

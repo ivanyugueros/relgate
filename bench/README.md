@@ -8,21 +8,45 @@ One caller alternates Alice (allowed) and Bob (denied) reading the same document
 
 | Engine | Direct | One group | 50 groups |
 | --- | ---: | ---: | ---: |
-| Relgate Rust | 0.516 | 0.679 | 12.402 |
-| Relgate Go | 0.431 | 0.800 | 4.742 |
-| Relgate JVM | 0.427 | 0.524 | 4.224 |
-| Cedar 4.4.2 | 1.683 | 1.804 | 1.612 |
-| OpenFGA 1.8.16 | 15.962 | 40.750 | 538.884 |
+| Relgate Rust | 0.591 | 0.824 | 17.495 |
+| Relgate Go | 0.335 | 0.455 | 8.425 |
+| Relgate JVM | 0.401 | 0.448 | 4.382 |
+| Prepared Rust | 0.439 | 0.385 | 0.343 |
+| Prepared Go | 0.266 | 0.319 | 0.232 |
+| Prepared JVM | 0.348 | 0.348 | 0.374 |
+| Cedar 4.4.2 | 1.527 | 1.761 | 1.676 |
+| OpenFGA 1.8.16 | 14.024 | 33.333 | 621.217 |
 
-Relgate took less time on the simpler checks. Cedar was fastest on the deep hierarchy. Its prebuilt entity hierarchy moves work outside the timed check. Relgate walks the relationship path during each request. Evaluate precomputation alongside update latency, revocation correctness and memory before adopting it.
+Cedar's prebuilt hierarchy outperformed all three on-demand walks on the deep fixture. Preparing one specific Relgate lookup reduced check time further. Both optimizations move work outside the timer. The selected resource stays fixed across every request, which favors preparation. These are local API costs for one access pattern.
 
-- Relgate loads the same JSON snapshot into each native engine and evaluates one permit rule. Kotlin uses the JVM implementation.
+- Relgate loads the same JSON snapshot into each native engine and evaluates one permit rule. Prepared rows use [equivalent text generated from the same data](prepare.py) with `prepare doc:plan viewer 100000`. Kotlin uses the JVM implementation.
 - [Cedar](rust/src/main.rs) uses the official cedar-policy crate with default features disabled. A rule names the action and document and tests principal equality or membership. Requests and entity data are prebuilt. The call checks diagnostics.
 - [OpenFGA](go/main.go) uses the official Go module's LocalChecker, a validated model, memory datastore, prebuilt tuple keys and a maximum resolution depth of 100 to accommodate this workload. Timings include request metadata creation, resolver concurrency and store reads. The benchmark module uses a nested path to import the pinned internal Go API. It is an independent harness and does not ship with the engine.
 
-Direct and one-group batches have 20,000 calls each. Deep batches use 500. Rust and Go discard one warmup batch. The JVM warms up with 200,000 calls per scenario and a 256 MiB heap. The order is Rust/Cedar, Go/OpenFGA, JVM. [Raw nanosecond measurements](results.csv) include all 135 batches. Some batches vary substantially with scheduling and GC.
+Direct and one-group batches have 20,000 calls each. Deep batches use 500. Rust and Go discard one warmup batch. The JVM warms up with 200,000 calls per scenario and a 256 MiB heap. The order is Rust/Cedar, Go/OpenFGA, JVM. [Raw nanosecond measurements](results.csv) include all 216 batches. Some batches vary substantially with scheduling and GC.
+
+## Revocations and queued checks
+
+Run `make churn` on Linux. [Raw measurements](churn.csv) include compile time, peak process RSS in KiB, throughput and individual operation latency in ns. Each configuration runs once in a fresh process with 100,000 rules and one million tuples. Deep uses the 50-group path. Wide replaces 10,000 unrelated tuples with direct subjects ahead of that path. Prepared mode indexes the document viewer relation with a 100,000-unit cap.
+
+Each process alternates 500 revocations and 500 restorations of Alice's innermost membership. A fresh snapshot must return the expected decision after every update. The update timer excludes verification while cycles/s includes it. A separate phase measures 20,000 alternating allow and deny checks. No warmup is discarded here. JVM compilation, GC, hash distribution and scheduler noise can affect these single runs.
+
+| Graph and runtime | Median check µs, walk | Prepared | Median update µs, walk | Prepared |
+| --- | ---: | ---: | ---: | ---: |
+| Deep Rust | 13.08 | 0.37 | 23.37 | 46.43 |
+| Deep Go | 4.89 | 0.26 | 180.54 | 183.69 |
+| Deep JVM | 7.84 | 1.40 | 58.81 | 53.90 |
+| Wide Rust | 94.14 | 0.37 | 26.26 | 1,209.06 |
+| Wide Go | 92.94 | 0.27 | 23.36 | 871.68 |
+| Wide JVM | 103.11 | 1.43 | 44.06 | 383.36 |
+
+Preparation suits repeated reads of a small number of stable relations. Every write currently rebuilds every declared index. Wide Go peak RSS rose from 178 to 239 MiB. Whole-process peak RSS includes fixture data and runtime allocation.
+
+The deep Rust run also sends 100,000 checks through four workers. One producer keeps 4 or 1,000 requests outstanding with a queue of the same capacity. Latency includes request creation, queueing and waiting for earlier replies in submission order. At 4 outstanding, p99 fell from 270 to 75 µs with preparation. At 1,000 outstanding it fell from 19.44 to 1.50 ms. Use a small queue when tail latency matters.
 
 ## Large Relgate snapshot
+
+This earlier baseline at `8559377` predates the partitioned tuple index and prepared lookups.
 
 [The fixture generator](scale.py) writes 100,000 rules and one million tuples. 99,999 rules use distinct unrelated actions. Only the last rule applies. Of the tuples, 999,949 belong to unrelated documents, and 51 form a 50-group grant to the same hot document. This tests indexed lookup and deep traversal. It does not characterize high fan-out, many matching rules, changing resources, or mixed writes. Cedar and OpenFGA were measured separately on the small fixtures above.
 
@@ -46,4 +70,4 @@ On this four-CPU machine, four Rust workers sustained higher throughput and a mu
 
 ## Reproduce
 
-From the repository root run `make benchmark` and `make scale` with the toolchains above, Make, curl, sha256sum and Python 3. First builds need network access. The scale target requires Linux, JDK 21, adequate memory and permission to start 1,000 threads. It writes large local fixtures under build/. Both targets write new results under build/ and leave checked-in measurements intact. Use `python3 bench/summary.py bench/results.csv` to print the original batch medians and ranges.
+From the repository root run `make benchmark` and `make scale` with the toolchains above, Make, curl, sha256sum and Python 3. First builds need network access. The scale target requires Linux, JDK 21, adequate memory and permission to start 1,000 threads. It writes large local fixtures under build/. All targets write new results under build/ and leave checked-in measurements intact. Use `python3 bench/summary.py bench/results.csv` to print the original batch medians and ranges.

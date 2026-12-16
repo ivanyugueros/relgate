@@ -18,17 +18,26 @@ public final class Engine {
     private record Test(String left, String op, String right) {}
     private record Rule(String effect, String id, String action, String kind, List<Test> tests) {}
 
-    private final Map<Key,List<String>> edges = new HashMap<>();
-    private final Map<Key,List<Derivation>> derives = new HashMap<>();
-    private final List<Rule> rules = new ArrayList<>();
-    private final Map<Key,List<Integer>> index = new HashMap<>();
-    private final Map<Key,Set<String>> relations = new HashMap<>();
-    private final Map<String,String> fields = new HashMap<>();
-    private final Set<String> actions = new HashSet<>();
+    // Immutable published engines share policy tables and untouched edge buckets.
+    private final List<Map<Key,List<String>>> buckets;
+    private final Map<Key,List<Derivation>> derives;
+    private final List<Rule> rules;
+    private final Map<Key,List<Integer>> index;
+    private final Map<Key,Set<String>> relations;
+    private final Map<String,String> fields;
+    private final Set<String> actions;
     private String principalType, resourceType, tenant;
+    private record Closure(Map<String,Long> first, long miss) {}
+    private final Map<Key,Long> plans = new HashMap<>();
+    private final Map<Key,Closure> prepared = new HashMap<>();
     private long limit = Long.MAX_VALUE;
 
     private boolean declare(String[] w) {
+        if (w[0].equals("prepare")) {
+            if (w.length != 4 || !entity(w[1]) || !atom(w[2]) || !w[3].matches("[1-9][0-9]{0,6}")) return false;
+            long cap = Long.parseLong(w[3]);
+            return cap <= 1_000_000 && plans.putIfAbsent(new Key(w[1],w[2]),cap) == null;
+        }
         if (w[0].equals("limit")) {
             if (limit != Long.MAX_VALUE || w.length != 2 || !w[1].matches("[1-9][0-9]{0,9}")) return false;
             limit = Long.parseLong(w[1]);
@@ -50,6 +59,9 @@ public final class Engine {
                 if (w.length != 2 || !atom(w[1]) || tenant != null) return false;
                 tenant = w[1];
                 return true;
+            case "computed":
+                return w.length == 3 && atom(w[1]) && atom(w[2]) &&
+                    relations.putIfAbsent(new Key(w[1],w[2]),Set.of()) == null;
             case "relation":
                 if (w.length < 4 || !atom(w[1]) || !atom(w[2])) return false;
                 Set<String> types = new HashSet<>();
@@ -65,7 +77,7 @@ public final class Engine {
         if (!relations.containsKey(new Key(w[1],w[2]))) return false;
         if (w.length == 4) return relations.containsKey(new Key(w[1],w[3]));
         var types = relations.get(new Key(w[1],w[5]));
-        return types != null && types.stream().allMatch(t -> relations.containsKey(new Key(t,w[3])));
+        return types != null && !types.isEmpty() && types.stream().allMatch(t -> relations.containsKey(new Key(t,w[3])));
     }
 
     private String typeOf(String s) {
@@ -139,7 +151,40 @@ public final class Engine {
         boolean spend() { return --left >= 0; }
     }
 
-    private Engine() {}
+    private Engine() {
+        buckets = new ArrayList<>(256);
+        for (int i = 0; i < 256; i++) buckets.add(new HashMap<>());
+        derives = new HashMap<>();
+        rules = new ArrayList<>();
+        index = new HashMap<>();
+        relations = new HashMap<>();
+        fields = new HashMap<>();
+        actions = new HashSet<>();
+    }
+
+    private Engine(Engine old) {
+        buckets = new ArrayList<>(old.buckets);
+        derives = old.derives;
+        rules = old.rules;
+        index = old.index;
+        relations = old.relations;
+        fields = old.fields;
+        actions = old.actions;
+        principalType = old.principalType;
+        resourceType = old.resourceType;
+        tenant = old.tenant;
+        limit = old.limit;
+        plans.putAll(old.plans);
+    }
+
+    private static int slot(Key key) {
+        int h = key.hashCode();
+        return (h ^ (h >>> 16)) & 255;
+    }
+
+    private List<String> subjects(Key key) {
+        return buckets.get(slot(key)).getOrDefault(key, List.of());
+    }
 
     /**
      * A completed scoped rule in an explanation.
@@ -194,20 +239,12 @@ public final class Engine {
      * @return new snapshot, leaving this instance unchanged
      */
     public Engine withUpdates(String remove, String add) {
-        Engine e = new Engine();
-        e.principalType = principalType;
-        e.resourceType = resourceType;
-        e.tenant = tenant;
-        e.limit = limit;
-        e.actions.addAll(actions);
-        e.fields.putAll(fields);
-        e.relations.putAll(relations);
-        e.rules.addAll(rules);
-        e.index.putAll(index);
-        e.derives.putAll(derives);
-        e.edges.putAll(edges);
-        e.apply(remove,true,new HashSet<>());
-        e.apply(add,false,new HashSet<>());
+        Engine e = new Engine(this);
+        Set<Key> touched = new HashSet<>();
+        BitSet copied = new BitSet(256);
+        e.apply(remove,true,touched,copied);
+        e.apply(add,false,touched,copied);
+        e.prepare();
         return e;
     }
     /**
@@ -257,7 +294,7 @@ public final class Engine {
             String[] w = words(raw);
             if (w.length == 0) continue;
             var err = new IllegalArgumentException("invalid policy line " + line);
-            if (!body && Set.of("limit","schema","field","tenant","relation").contains(w[0])) {
+            if (!body && Set.of("prepare","limit","schema","field","tenant","relation","computed").contains(w[0])) {
                 if (!e.declare(w)) throw err;
                 continue;
             }
@@ -293,16 +330,24 @@ public final class Engine {
             e.index.computeIfAbsent(new Key(w[2],w[3]), k -> new ArrayList<>()).add(e.rules.size());
             e.rules.add(rule);
         }
+        for (var entry : e.relations.entrySet())
+            if (entry.getValue().isEmpty() && !e.derives.containsKey(entry.getKey()))
+                throw new IllegalArgumentException("invalid schema");
         for (var types : e.relations.values()) for (String t : types) {
             var pieces = t.split("#");
             if (pieces.length == 2 && !e.relations.containsKey(new Key(pieces[0],pieces[1])))
                 throw new IllegalArgumentException("invalid schema");
         }
-        e.apply(tuples,false,null);
+        if (e.principalType != null) for (Key k : e.plans.keySet()) {
+            if (!e.resourceType.equals(kind(k.object)) || !e.relations.containsKey(new Key(e.resourceType,k.relation)))
+                throw new IllegalArgumentException("invalid preparation");
+        }
+        e.apply(tuples,false,null,null);
+        e.prepare();
         return e;
     }
 
-    private void apply(String tuples, boolean remove, Set<Key> touched) {
+    private void apply(String tuples, boolean remove, Set<Key> touched, BitSet copied) {
         int line = 0;
         for (String raw : tuples.split("\n")) {
             line++;
@@ -317,6 +362,12 @@ public final class Engine {
                     .contains(kind(subject) + (sep >= 0 ? w[0].substring(sep) : "")))
                 throw new IllegalArgumentException("invalid tuple line " + line);
             Key key = new Key(w[2],w[1]);
+            int idx = slot(key);
+            if (copied != null && !copied.get(idx)) {
+                buckets.set(idx, new HashMap<>(buckets.get(idx)));
+                copied.set(idx);
+            }
+            var edges = buckets.get(idx);
             if (touched != null && touched.add(key))
                 edges.put(key, new ArrayList<>(edges.getOrDefault(key,List.of())));
             var subjects = edges.computeIfAbsent(key, k -> new ArrayList<>());
@@ -331,18 +382,36 @@ public final class Engine {
         return entity.substring(0, entity.indexOf(':'));
     }
 
+    private void prepare() {
+        plans.forEach((key,cap) -> {
+            Budget b = new Budget(cap);
+            Closure c = new Closure(new HashMap<>(),cap);
+            walk("",key.relation,key.object,b,c);
+            if (b.left >= 0) prepared.put(key,new Closure(c.first,cap - b.left));
+        });
+    }
+
     private boolean related(String principal, String relation, String object, Budget budget) {
+        Closure c = prepared.get(new Key(object,relation));
+        if (c == null) return walk(principal,relation,object,budget,null);
+        Long cost = c.first.get(principal);
+        budget.left -= cost == null ? c.miss : cost;
+        return cost != null;
+    }
+
+    private boolean walk(String principal, String relation, String object, Budget budget, Closure collect) {
         Deque<Key> pending = new ArrayDeque<>();
         Set<Key> seen = new HashSet<>();
         pending.add(new Key(object, relation));
         while (!pending.isEmpty()) {
             Key key = pending.remove();
             if (!seen.add(key)) continue;
-            for (String subject : edges.getOrDefault(key, List.of())) {
+            for (String subject : subjects(key)) {
                 if (!budget.spend()) return false;
                 if (subject.equals(principal)) return true;
                 int sep = subject.indexOf('#');
                 if (sep >= 0) pending.add(new Key(subject.substring(0, sep), subject.substring(sep+1)));
+                else if (collect != null) collect.first.putIfAbsent(subject,collect.miss - budget.left);
             }
             Key model = new Key(kind(key.object), key.relation);
             for (Derivation d : derives.getOrDefault(model, List.of())) {
@@ -350,7 +419,7 @@ public final class Engine {
                 if (d.parent == null) {
                     pending.add(new Key(key.object, d.target));
                 } else {
-                    for (String parent : edges.getOrDefault(new Key(key.object, d.parent), List.of())) {
+                    for (String parent : subjects(new Key(key.object, d.parent))) {
                         if (!budget.spend()) return false;
                         if (!parent.contains("#")) pending.add(new Key(parent, d.target));
                     }

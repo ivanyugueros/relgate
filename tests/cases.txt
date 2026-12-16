@@ -66,3 +66,18 @@ limit 0||||reject|||invalid policy line 1
 permit a * *;permit b read *;permit c * doc;permit d read doc||user:a read doc:d||allow|a,b,c,d||
 schema user doc read;permit bad * * when principal or user:a||||reject|||invalid policy line 2
 schema user doc read;relation doc viewer user;permit bad * * when principal rel viewer||||reject|||invalid policy line 3
+prepare doc:d v 4;permit x * * when rel v|group:g#m v doc:d;group:g#m m group:g;user:a m group:g|user:a read doc:d||allow|x||
+prepare doc:d v 1;permit x * * when rel v|user:b v doc:d;user:a v doc:d|user:a read doc:d||allow|x||
+prepare doc:d v 10;limit 3;permit x * * when rel v|user:a v doc:d;user:a v doc:d|user:a read doc:d||allow|x||
+prepare doc:d v 10;limit 3;permit x * * when rel v|user:b v doc:d;user:a v doc:d|user:a read doc:d||deny|||evaluation limit
+prepare doc:d v 10;limit 3;permit x * * when rel v|user:b v doc:d;user:c v doc:d|user:a read doc:d||deny|||evaluation limit
+prepare doc:d v 10;limit 4;permit x * * when rel v and rel v|user:a v doc:d|user:a read doc:d||allow|x||
+prepare doc:d v 10;derive doc v member from parent;permit x * * when rel v|group:g parent doc:d;user:a member group:g|user:a read doc:d||allow|x||
+prepare doc:d bad 8;permit x * *;forbid f * * when rel bad|user:a bad doc:d|user:a read doc:d||deny|x|f|
+schema user doc read;prepare doc:d typo 100||||reject|||invalid preparation
+prepare doc:d v 0||||reject|||invalid policy line 1
+prepare doc:d v 10;prepare doc:d v 20||||reject|||invalid policy line 2
+schema user doc read;relation doc owner user;computed doc viewer;derive doc viewer owner;permit x read doc when rel viewer|user:a owner doc:d|user:a read doc:d||allow|x||
+schema user doc read;relation doc owner user;computed doc viewer;derive doc viewer owner;permit x read doc when rel viewer|user:a viewer doc:d|||reject|||invalid tuple line 1
+schema user doc read;computed doc viewer||||reject|||invalid schema
+schema user doc read;relation doc owner user;computed doc viewer;derive doc viewer owner from viewer||||reject|||invalid policy line 4

@@ -42,9 +42,24 @@ func request(engine *relgate.Engine, args []string) (relgate.Explanation, error)
 
 func run(args []string) (int, error) {
 	if len(args) == 0 {
-		return 2, fmt.Errorf("usage: relgate validate|check|explain|test|fmt -policy FILE [-tuples FILE] [-json FILE] [args] or relgate import-cedar|import-openfga FILE")
+		return 2, fmt.Errorf("usage: relgate validate|check|explain|test|fmt -policy FILE [-tuples FILE] [-json FILE] [args] or relgate import-cedar|import-openfga FILE or relgate import-model FILE PRINCIPAL_TYPE RESOURCE_TYPE")
 	}
 	cmd := args[0]
+	if cmd == "import-model" {
+		if len(args) != 4 {
+			return 2, fmt.Errorf("expected model file, principal type and resource type")
+		}
+		in, err := load(args[1])
+		if err != nil {
+			return 2, err
+		}
+		out, err := relgate.ImportModel(in, args[2], args[3])
+		if err != nil {
+			return 2, err
+		}
+		fmt.Print(out)
+		return 0, nil
+	}
 	if cmd == "import-cedar" || cmd == "import-openfga" {
 		if len(args) != 2 {
 			return 2, fmt.Errorf("expected one file")

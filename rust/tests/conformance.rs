@@ -62,7 +62,11 @@ fn json_snapshot() {
 #[test]
 fn update_and_explain() {
     let store = relgate::Store::new(
-        Engine::compile("permit p read doc when rel v", "user:a v doc:d").unwrap(),
+        Engine::compile(
+            "prepare doc:d v 100\npermit p read doc when rel v",
+            "user:a v doc:d",
+        )
+        .unwrap(),
     );
     let old = store.snapshot();
     assert!(store.update("user:a v doc:d", "bad").is_err());

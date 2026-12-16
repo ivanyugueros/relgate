@@ -1,5 +1,7 @@
 //! Relgate v1 authorization over an immutable relationship snapshot.
+mod edges;
 mod json;
+pub mod pool;
 mod schema;
 use std::sync::{Arc, RwLock};
 
@@ -52,12 +54,18 @@ pub struct Decision {
 }
 #[derive(Default, Clone)]
 pub struct Engine {
-    edges: HashMap<(String, String), Arc<Vec<String>>>,
-    derives: HashMap<(String, String), Vec<(String, Option<String>)>>,
-    rules: Vec<Rule>,
-    index: HashMap<(String, String), Vec<usize>>,
-    model: schema::Schema,
+    edges: edges::Edges,
+    derives: Arc<HashMap<(String, String), Vec<(String, Option<String>)>>>,
+    rules: Arc<Vec<Rule>>,
+    index: Arc<HashMap<(String, String), Vec<usize>>>,
+    model: Arc<schema::Schema>,
     limit: Option<usize>,
+    plans: HashMap<(String, String), usize>,
+    prepared: Arc<HashMap<(String, String), Closure>>,
+}
+struct Closure {
+    first: HashMap<String, usize>,
+    miss: usize,
 }
 #[derive(Clone)]
 struct Rule {
@@ -138,6 +146,20 @@ impl Engine {
             let err = format!("invalid policy line {i}");
             if !body {
                 match w.as_slice() {
+                    ["prepare", obj, rel, n] if entity(obj) && atom(rel) => {
+                        let cap = n
+                            .parse::<usize>()
+                            .ok()
+                            .filter(|v| (1..=1_000_000).contains(v) && v.to_string() == *n)
+                            .ok_or_else(|| err.clone())?;
+                        if e.plans
+                            .insert((obj.to_string(), rel.to_string()), cap)
+                            .is_some()
+                        {
+                            return Err(err);
+                        }
+                        continue;
+                    }
                     ["limit", n] if e.limit.is_none() => {
                         e.limit = n
                             .parse::<usize>()
@@ -148,8 +170,8 @@ impl Engine {
                         }
                         continue;
                     }
-                    ["schema" | "tenant" | "relation" | "field", ..] => {
-                        if !e.model.declare(&w) {
+                    ["schema" | "tenant" | "relation" | "computed" | "field", ..] => {
+                        if !Arc::make_mut(&mut e.model).declare(&w) {
                             return Err(err);
                         }
                         continue;
@@ -162,7 +184,7 @@ impl Engine {
                 ["derive", kind, r, target] | ["derive", kind, r, target, "from", _]
                     if w.iter().all(|s| atom(s)) && e.model.derivation(&w) =>
                 {
-                    e.derives
+                    Arc::make_mut(&mut e.derives)
                         .entry((kind.to_string(), r.to_string()))
                         .or_default()
                         .push((target.to_string(), w.get(5).map(|p| p.to_string())));
@@ -183,19 +205,26 @@ impl Engine {
                     if !e.model.rule(&rule) {
                         return Err(err);
                     }
-                    e.index
+                    Arc::make_mut(&mut e.index)
                         .entry((rule.action.clone(), rule.kind.clone()))
                         .or_default()
                         .push(e.rules.len());
-                    e.rules.push(rule)
+                    Arc::make_mut(&mut e.rules).push(rule)
                 }
                 _ => return Err(err),
             }
         }
-        if !e.model.graph() {
+        if !e.model.graph(|k| e.derives.contains_key(k)) {
             return Err("invalid schema".into());
         }
+        if e.plans
+            .keys()
+            .any(|(obj, rel)| !e.model.preparable(obj, rel))
+        {
+            return Err("invalid preparation".into());
+        }
         e.apply(tuples, false, false)?;
+        e.prepare();
         Ok(e)
     }
 
@@ -203,6 +232,7 @@ impl Engine {
         let mut next = self.clone();
         next.apply(remove, true, true)?;
         next.apply(add, false, true)?;
+        next.prepare();
         Ok(next)
     }
     fn apply(&mut self, tuples: &str, remove: bool, dedup: bool) -> Result<(), String> {
@@ -219,15 +249,16 @@ impl Engine {
                 return Err(format!("invalid tuple line {i}"));
             }
             let key = (w[2].into(), w[1].into());
+            let bucket = self.edges.edit(&key);
             if remove {
-                if let Some(list) = self.edges.get_mut(&key) {
+                if let Some(list) = bucket.get_mut(&key) {
                     Arc::make_mut(list).retain(|v| v != w[0]);
                     if list.is_empty() {
-                        self.edges.remove(&key);
+                        bucket.remove(&key);
                     }
                 }
             } else {
-                let list = Arc::make_mut(self.edges.entry(key).or_default());
+                let list = Arc::make_mut(bucket.entry(key).or_default());
                 if !dedup || !list.iter().any(|v| v == w[0]) {
                     list.push(w[0].into())
                 }
@@ -235,7 +266,45 @@ impl Engine {
         }
         Ok(())
     }
+    fn prepare(&mut self) {
+        if self.plans.is_empty() {
+            return;
+        }
+        let mut table = HashMap::new();
+        for (key, &cap) in &self.plans {
+            let mut remaining = cap;
+            let mut c = Closure {
+                first: HashMap::new(),
+                miss: cap,
+            };
+            if self
+                .walk("", &key.1, &key.0, &mut remaining, Some(&mut c))
+                .is_some()
+            {
+                c.miss -= remaining;
+                table.insert(key.clone(), c);
+            }
+        }
+        self.prepared = Arc::new(table);
+    }
     fn related(&self, p: &str, r: &str, obj: &str, remaining: &mut usize) -> Option<bool> {
+        if !self.prepared.is_empty() {
+            if let Some(c) = self.prepared.get(&(obj.into(), r.into())) {
+                let first = c.first.get(p);
+                *remaining = remaining.checked_sub(*first.unwrap_or(&c.miss))?;
+                return Some(first.is_some());
+            }
+        }
+        self.walk(p, r, obj, remaining, None)
+    }
+    fn walk(
+        &self,
+        p: &str,
+        r: &str,
+        obj: &str,
+        remaining: &mut usize,
+        mut collect: Option<&mut Closure>,
+    ) -> Option<bool> {
         let mut pending = VecDeque::from([(obj.to_owned(), r.to_owned())]);
         let mut seen = HashSet::new();
         while let Some(key) = pending.pop_front() {
@@ -249,6 +318,10 @@ impl Engine {
                 }
                 if let Some((o, rel)) = subject.split_once('#') {
                     pending.push_back((o.into(), rel.into()))
+                } else if let Some(ref mut c) = collect {
+                    c.first
+                        .entry(subject.clone())
+                        .or_insert(c.miss - *remaining);
                 }
             }
             let kind = key.0.split_once(':').unwrap().0;

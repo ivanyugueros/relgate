@@ -85,7 +85,11 @@ return decision.allowed();
 
 ## Updating and explaining decisions
 
-Use Rust `Store::new`, Go `NewStore` or Java `new Engine.Store(engine)` to hold an engine. The store exposes snapshot, replace and update operations (capitalized in Go). Update takes two tuple texts and removes grants before adding grants. It validates the complete change before publication. Duplicate adds and absent removals are idempotent. Readers holding old snapshots continue seeing them, so get a fresh snapshot for each request. Updates copy the top-level maps and share untouched tuple lists. Large frequent updates can be expensive.
+Use Rust `Store::new`, Go `NewStore` or Java `new Engine.Store(engine)` to hold an engine. The store exposes snapshot, replace and update operations (capitalized in Go). Update takes two tuple texts and removes grants before adding grants. It validates the complete change before publication. Duplicate adds and absent removals are idempotent. Readers holding old snapshots continue seeing them, so get a fresh snapshot for each request. Updates copy only the affected partitions of a 256-part relationship index and share untouched subject lists and policy data.
+
+For a frequently checked object, add `prepare doc:plan viewer 100000` before the first rule or derivation. This builds a membership index for that specific lookup. The last number limits traversal work per index. Larger graphs fall back to ordinary traversal. Each update rebuilds all requested indexes before publication, including changes to nested groups. [Measure the write cost](bench/README.md#revocations-and-queued-checks) before enabling this on frequently updated data.
+
+Rust applications can create `relgate::pool::CheckPool::new(Arc::new(store), 4, 128)` for four workers and 128 waiting jobs. Pass a `pool::Request` to `try_submit` and use `recv_timeout` on the returned receiver. Deny on overload, disconnection or timeout. Each job takes its snapshot when a worker starts it. An in-flight check can finish on the previous snapshot. Dropping the pool drains accepted jobs and joins workers.
 
 Call `explain` (Go `Explain`) with the same arguments as check for rule and condition outcomes. Never grant access based on a single rule in a trace. Explanations can reveal sensitive policy details.
 
@@ -102,7 +106,19 @@ Use the [JSON snapshot](examples/docs.json) when a program generates policies, a
 | Cedar principal, action and resource | The importer maps `User::"alice"`, `Action::"read"`, `Doc::"plan"` to `User:alice`, `read`, `Doc:plan` |
 | Cedar conditions and effects | Flat string comparisons and relationship tests in permit and forbid rules |
 
-Use `relgate import-cedar FILE` for unconditional permit/forbid statements matching exactly one principal, action and resource by equality. Use `relgate import-openfga FILE` for a JSON object with a `tuple_keys` array of unconditional tuples. Each prints text to stdout. Unsupported syntax fails the import. These tools cover a narrow subset and provide no general model translation or equivalence guarantee. Compare decisions against your source system before migration.
+Run `make cli` and try the [migration fixtures](examples/migration).
+
+```sh
+build/bin/relgate import-cedar examples/migration/docs.cedar >build/cedar.rg
+build/bin/relgate import-model examples/migration/docs.fga user doc >build/model.rg
+build/bin/relgate import-openfga examples/migration/grants.json >build/grants.tuples
+build/bin/relgate check -policy build/model.rg -tuples build/grants.tuples user:alice read doc:one
+```
+
+- Cedar accepts unconditional permits and forbids with bare or equality scopes and `resource is Type`. Use simple identifiers and the `Action` type. Conditions, templates and hierarchy expressions are unsupported.
+- For a validated OpenFGA schema 1.1 model, select one principal and resource type. Each resource relation becomes an action. The line-oriented subset covers direct subjects, usersets, unions, relation references and `from`. Computed-only relations reject direct grants. Intersections, exclusions, wildcards and conditions are unsupported. Import unconditional data from a `tuple_keys` envelope separately.
+
+Run `make migration` to check the pinned upstream implementations against 63 recorded decisions and replay them across all three engines. CI runs `make migration-replay` using the recorded answers. These fixtures cover a subset. Validate your own source policies and compare decisions before switching systems.
 
 ## Service and project status
 

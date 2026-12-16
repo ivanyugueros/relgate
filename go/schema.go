@@ -55,6 +55,16 @@ func (s *schema) declare(w []string) bool {
 		}
 		s.tenant = w[1]
 		return true
+	case "computed":
+		if len(w) != 3 || !atom(w[1]) || !atom(w[2]) {
+			return false
+		}
+		k := key{w[1], w[2]}
+		if s.relations[k] != nil {
+			return false
+		}
+		s.relations[k] = map[string]bool{}
+		return true
 	case "relation":
 		if len(w) < 4 || !atom(w[1]) || !atom(w[2]) {
 			return false
@@ -76,8 +86,11 @@ func (s *schema) declare(w []string) bool {
 	}
 	return false
 }
-func (s schema) validGraph() bool {
-	for _, types := range s.relations {
+func (s schema) validGraph(derives map[key][]derivation) bool {
+	for k, types := range s.relations {
+		if len(types) == 0 && len(derives[k]) == 0 {
+			return false
+		}
 		for t := range types {
 			if typ, r, set := strings.Cut(t, "#"); set && s.relations[key{typ, r}] == nil {
 				return false

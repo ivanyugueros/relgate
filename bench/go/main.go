@@ -76,6 +76,19 @@ type doc
 		}
 		return d.Allowed
 	})
+	policy, err := os.ReadFile("build/prepared.rg")
+	must(err)
+	edges, err := os.ReadFile("build/" + scenario + ".tuples")
+	must(err)
+	e, err = relgate.Compile(string(policy), string(edges))
+	must(err)
+	measure("Prepared Go", scenario, func(i int) bool {
+		d := e.Check(users[i], "read", "doc:plan", nil)
+		if d.Error != "" {
+			panic(d.Error)
+		}
+		return d.Allowed
+	})
 	measure("OpenFGA", scenario, func(i int) bool {
 		resp, err := checker.ResolveCheck(ctx, &graph.ResolveCheckRequest{StoreID: store, TupleKey: keys[i], RequestMetadata: graph.NewCheckRequestMetadata()})
 		must(err)
@@ -83,6 +96,14 @@ type doc
 	})
 }
 func main() {
+	if os.Getenv("RELGATE_MIGRATION") == "1" {
+		migration()
+		return
+	}
+	if mode := os.Getenv("RELGATE_CHURN"); mode != "" {
+		churn(mode)
+		return
+	}
 	if os.Getenv("RELGATE_SCALE") == "1" {
 		scale()
 		return

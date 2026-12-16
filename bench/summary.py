@@ -11,7 +11,7 @@ with open(sys.argv[1], newline="") as file:
         samples[key][int(row["round"])] = float(row["ns_per_check"])
 
 print("Median ns/check [min, max] across 9 batches")
-for engine in ["Relgate Rust", "Relgate Go", "Relgate JVM", "Cedar", "OpenFGA"]:
+for engine in ["Relgate Rust", "Relgate Go", "Relgate JVM", "Prepared Rust", "Prepared Go", "Prepared JVM", "Cedar", "OpenFGA"]:
     print(f"{engine:15}", end="")
     for scenario in ["direct", "group", "deep"]:
         rounds = samples[engine, scenario]

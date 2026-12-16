@@ -22,12 +22,14 @@ type rule struct {
 	tests                    []test
 }
 type Engine struct {
-	edges   map[key][]string
-	derives map[key][]derivation
-	rules   []rule
-	index   map[key][]int
-	model   schema
-	limit   int
+	edges    edgeTable
+	derives  map[key][]derivation
+	rules    []rule
+	index    map[key][]int
+	model    schema
+	limit    int
+	plans    map[key]int
+	prepared map[key]closure
 }
 
 func atom(s string) bool {
@@ -79,7 +81,7 @@ func parseTests(w []string, typed bool) ([]test, bool) {
 
 // Compile validates all policy and tuple lines before returning an engine.
 func Compile(policy, tuples string) (*Engine, error) {
-	e := &Engine{index: map[key][]int{}, edges: make(map[key][]string), derives: make(map[key][]derivation)}
+	e := &Engine{index: map[key][]int{}, edges: newEdges(), derives: make(map[key][]derivation)}
 	ids := map[string]bool{}
 	body := false
 	for i, l := range strings.Split(policy, "\n") {
@@ -90,12 +92,26 @@ func Compile(policy, tuples string) (*Engine, error) {
 		err := fmt.Errorf("invalid policy line %d", i+1)
 		if !body {
 			switch w[0] {
+			case "prepare":
+				if len(w) != 4 || !entity(w[1]) || !atom(w[2]) {
+					return nil, err
+				}
+				n, x := strconv.Atoi(w[3])
+				k := key{w[1], w[2]}
+				if x != nil || n < 1 || n > 1000000 || strconv.Itoa(n) != w[3] || e.plans[k] != 0 {
+					return nil, err
+				}
+				if e.plans == nil {
+					e.plans = map[key]int{}
+				}
+				e.plans[k] = n
+				continue
 			case "schema":
 				if !e.model.header(w) {
 					return nil, err
 				}
 				continue
-			case "field", "tenant", "relation":
+			case "field", "tenant", "relation", "computed":
 				if !e.model.declare(w) {
 					return nil, err
 				}
@@ -149,13 +165,19 @@ func Compile(policy, tuples string) (*Engine, error) {
 		e.index[k] = append(e.index[k], len(e.rules))
 		e.rules = append(e.rules, r)
 	}
-	if !e.model.validGraph() {
+	if !e.model.validGraph(e.derives) {
 		return nil, fmt.Errorf("invalid schema")
 	}
-	err := e.eachTuple(tuples, func(k key, subject string) { e.edges[k] = append(e.edges[k], subject) })
+	for k := range e.plans {
+		if e.model.principal != "" && (kind(k.object) != e.model.resource || e.model.relations[key{e.model.resource, k.relation}] == nil) {
+			return nil, fmt.Errorf("invalid preparation")
+		}
+	}
+	err := e.eachTuple(tuples, func(k key, subject string) { bucket := e.edges.bucket(k); bucket[k] = append(bucket[k], subject) })
 	if err != nil {
 		return nil, err
 	}
+	e.prepare()
 	return e, nil
 }
 
@@ -191,7 +213,48 @@ func (b *budget) spend() bool {
 	*b--
 	return true
 }
+
+// Retain the cost of the first matching edge so preparation never bypasses limit.
+type closure struct {
+	first map[string]budget
+	miss  budget
+}
+
+func (e *Engine) prepare() {
+	if len(e.plans) == 0 {
+		return
+	}
+	e.prepared = make(map[key]closure, len(e.plans))
+	for k, n := range e.plans {
+		b := budget(n)
+		c := closure{first: make(map[string]budget), miss: b}
+		e.walk("", k.relation, k.object, &b, &c)
+		if b >= 0 {
+			c.miss -= b
+			e.prepared[k] = c
+		}
+	}
+}
+
 func (e *Engine) related(p, rel, obj string, b *budget) bool {
+	if c, ok := e.prepared[key{obj, rel}]; ok {
+		cost, found := c.first[p]
+		if !found {
+			cost = c.miss
+		}
+		if *b >= 0 {
+			if *b < cost {
+				*b = -2
+				return false
+			}
+			*b -= cost
+		}
+		return found
+	}
+	return e.walk(p, rel, obj, b, nil)
+}
+
+func (e *Engine) walk(p, rel, obj string, b *budget, collect *closure) bool {
 	pending := []key{{obj, rel}}
 	seen := visitedPool.Get().(map[key]bool)
 	defer func() {
@@ -213,7 +276,7 @@ func (e *Engine) related(p, rel, obj string, b *budget) bool {
 			continue
 		}
 		seen[k] = true
-		for _, s := range e.edges[k] {
+		for _, s := range e.edges.get(k) {
 			if !b.spend() {
 				*b = -2
 				return false
@@ -223,6 +286,8 @@ func (e *Engine) related(p, rel, obj string, b *budget) bool {
 			}
 			if o, r, set := strings.Cut(s, "#"); set {
 				pending = append(pending, key{o, r})
+			} else if collect != nil && collect.first[s] == 0 {
+				collect.first[s] = collect.miss - *b
 			}
 		}
 		kind, _, _ := strings.Cut(k.object, ":")
@@ -235,7 +300,7 @@ func (e *Engine) related(p, rel, obj string, b *budget) bool {
 				pending = append(pending, key{k.object, d.target})
 				continue
 			}
-			for _, o := range e.edges[key{k.object, d.parent}] {
+			for _, o := range e.edges.get(key{k.object, d.parent}) {
 				if !b.spend() {
 					*b = -2
 					return false
