@@ -12,7 +12,7 @@ def translate(*args):
 
 
 cases = []
-for name, count in [("cedar", 27), ("scoped", 32), ("openfga", 60), ("conditional", 18)]:
+for name, count in [("cedar", 27), ("scoped", 72), ("openfga", 60), ("conditional", 18)]:
     if name == "cedar":
         policy = translate("import-cedar", fixtures / "docs.cedar")
         tuples = ""

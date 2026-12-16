@@ -5,3 +5,7 @@ replicas: 1
 # Set to the namespace-local workload label authorized to call this service.
 clientLabel: relgate-client
 imagePullSecret: ""
+# Reject images without a SHA-256 digest when enabled.
+requireDigest: false
+# Optional Secret containing a separate random key under "key".
+revisionKeySecret: ""

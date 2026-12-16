@@ -48,12 +48,12 @@ Before shipping, test both themes, keyboard focus, 375px and 1280px layouts, blo
 
 ## Roadmap
 
-![Eight completed phases on white and five upcoming priorities on yellow. Checked nodes indicate completed work and open nodes indicate proposals.](assets/roadmap.svg)
+![Eight completed phases on white and five 1.0 workstreams on yellow. Checked nodes indicate completed work and open nodes indicate pending work.](assets/roadmap.svg)
 
 The [project README](../README.md#roadmap) uses this [roadmap SVG](assets/roadmap.svg). Use the same asset in documentation and presentations. Keep the milestone names and order aligned with the [full roadmap](../ROADMAP.md).
 
 - **On main** lists merged phases in numerical order. Use checked yellow nodes on white.
-- **Up next** lists proposed work in priority order. Use open white nodes on yellow. A priority implies no release date.
+- **Toward 1.0** lists workstreams in priority order. Use open white nodes on yellow until the evidence is recorded, then add a check. A priority implies no release date.
 - Use ink text and 2px traces. Keep the 45° bends and dot pattern clear of labels. Preserve the white and yellow backgrounds in both themes.
 - Keep a text equivalent beside the graphic so readers can follow the roadmap on narrow screens and with assistive technology.
 

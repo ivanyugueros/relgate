@@ -52,9 +52,16 @@ pub fn scoped() {
     let entities=Entities::from_json_str(r#"[{"uid":{"type":"User","id":"1042"},"attrs":{},"parents":[{"type":"Group","id":"staff"}]},{"uid":{"type":"Group","id":"staff"},"attrs":{},"parents":[{"type":"Group","id":"review"}]}]"#,None).unwrap();
     let auth = Authorizer::new();
     for user in ["1042", "2087"] {
-        for action in ["read", "write"] {
+        for action in ["read", "write", "export"] {
             for id in ["one", "two"] {
-                for (flag, level) in [(true, 1), (true, 2), (false, 2), (false, 5)] {
+                for (flag, level) in [
+                    (true, 1),
+                    (true, 2),
+                    (true, 5),
+                    (false, 1),
+                    (false, 2),
+                    (false, 5),
+                ] {
                     let ctx = Context::from_json_str(
                         &format!(r#"{{"mfa":{flag},"level":{level}}}"#),
                         None,

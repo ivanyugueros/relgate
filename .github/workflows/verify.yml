@@ -47,6 +47,19 @@ jobs:
           fi
       - run: make test properties migration-replay service playground
       - run: node playground/smoke.cjs
+      - run: node --test editors/vscode/test/*.test.cjs
+      - run: npm ci --prefix editors/vscode/test --ignore-scripts && node editors/vscode/test/keyboard.cjs
+      - name: Package offline editor extension
+        working-directory: editors/vscode
+        run: npx --yes @vscode/vsce@3.6.2 package --no-dependencies -o ../../build/relgate.vsix
+      - name: Verify recorded benchmark results
+        run: |
+          python3 bench/compare/chart.py
+          git diff --exit-code -- bench/compare/latency.svg
+          python3 bench/shared/run.py bench/shared/results.csv
+      - name: Compare migration fixtures against pinned upstream engines
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        run: make migration
       - run: make design
       - run: node design/smoke.cjs
       - run: python3 bench/charts.py && git diff --exit-code -- docs/assets
@@ -59,6 +72,8 @@ jobs:
             echo '<settings><mirrors><mirror><id>central-google</id><mirrorOf>central</mirrorOf><url>https://maven-central.storage-download.googleapis.com/maven2</url></mirror></mirrors></settings>' > build/mirror.xml
             mvn -B -U -s build/mirror.xml -f jvm/pom.xml package
           fi
+      - run: python3 release/verify_consumers.py
+      - run: /usr/bin/python3 deploy/check_chart.py
       - run: helm lint deploy/chart && helm template ci deploy/chart >build/rendered.yaml
       - run: make image
       - name: Scan Go service dependencies
@@ -73,6 +88,7 @@ jobs:
             build/bin/
             build/playground.html
             build/design.html
+            build/relgate.vsix
             jvm/target/*.jar
             rust/target/package/*.crate
             LICENSE
@@ -157,8 +173,8 @@ jobs:
           printf '%s' "$CONFIG" > "$KUBECONFIG"
           rollback=--atomic
           if [[ $(helm version --short) == v4.* ]]; then rollback=--rollback-on-failure; fi
-          helm upgrade --install relgate deploy/chart --namespace "$NAMESPACE" \
-            --set-string image="$IMAGE" --set-string imagePullSecret=relgate-ghcr \
+          helm upgrade --install --reset-then-reuse-values relgate deploy/chart --namespace "$NAMESPACE" \
+            --set requireDigest=true --set-string image="$IMAGE" --set-string imagePullSecret=relgate-ghcr \
             --wait "$rollback" --timeout 5m
 
   draft:
@@ -177,5 +193,5 @@ jobs:
         run: |
           chmod +x build/bin/*
           tar czf relgate-linux-amd64.tar.gz build/bin LICENSE
-          sha256sum relgate-linux-amd64.tar.gz build/playground.html jvm/target/*.jar rust/target/package/*.crate >SHA256SUMS
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --generate-notes relgate-linux-amd64.tar.gz build/playground.html jvm/target/*.jar rust/target/package/*.crate SHA256SUMS
+          sha256sum relgate-linux-amd64.tar.gz build/playground.html build/design.html build/relgate.vsix jvm/target/*.jar rust/target/package/*.crate >SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --generate-notes relgate-linux-amd64.tar.gz build/playground.html build/design.html build/relgate.vsix jvm/target/*.jar rust/target/package/*.crate SHA256SUMS

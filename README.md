@@ -232,6 +232,8 @@ build/bin/relgate to-tuples -json build/typed.json >build/restored.tuples
 ```
 
 
+To export a legacy policy, run `build/bin/relgate to-json-v1 -policy examples/docs.rg -tuples examples/docs.tuples`. This rejects declarations that v1 cannot preserve. Run `make formats` for JSON → text → JSON conversions and cross-runtime decisions.
+
 | Format | Best for | Example |
 | --- | --- | --- |
 | Relgate text | Handwritten rules, comments, [typed declarations](SPEC.md#typed-policies) and separate tuple updates | [Policy](examples/docs.rg) · [Tuples](examples/docs.tuples) |
@@ -279,6 +281,16 @@ Each panel starts at zero and uses the linear scale shown at its top right. Open
 
 [Comparison table and methodology](bench/README.md#comparison-with-cedar-and-openfga) · [Raw samples](bench/results.csv)
 
+### What changes with 1,024 documents?
+
+Each document has two allowed readers, one blocked viewer and one unrelated account. All engines checked the same 4,096 requests per pass. The chart shows median trial percentiles, with a separate vertical scale in each panel.
+
+![Document read latency at p50, p95 and p99 for Relgate, OpenFGA and Cedar](bench/compare/latency.svg)
+
+Relgate used two rules with 4,096 tuples. Cedar evaluated the full set of 2,048 document policies. OpenFGA used its embedded resolver with memory and reopened SQLite stores. Policy layout and storage costs differ. These local measurements exclude RPC and do not predict production throughput.
+
+[Method and reproduction steps](bench/compare/README.md) · [Trial results](bench/compare/results.csv)
+
 ### What does preparation cost on updates?
 
 In the original single-index benchmark with 10,000 direct viewers and a nested group, the Rust median check fell from 94.139 to 0.370 µs. Rebuilding the index on each revocation or restoration raised the median update from 26.259 µs to 1.209 ms. Go and the JVM showed the same tradeoff.
@@ -294,6 +306,8 @@ We changed one group membership while a second document had 10,000 direct viewer
 When both documents inherited access through the group, both indexes needed rebuilding. Median latency rose 8% in Rust and 12% in Go and fell 14% on the JVM. Results varied across trials. Measure your own graph before enabling preparation.
 
 ![Median update latency for independent and shared indexes in Rust, Go and the JVM. All three engines saved time when the wide index was independent.](docs/assets/invalidation.svg)
+
+With 16 documents sharing a group, an experimental incremental index reduced median write time in all three engines. Rust readers took longer to observe revocations, from 643 to 1,372 µs at the median. Production engines still rebuild affected indexes. [Read the concurrent update study](bench/shared/README.md).
 
 [Method and results](bench/README.md#selective-invalidation) · [Raw measurements](bench/invalidation.csv)
 
@@ -318,7 +332,7 @@ build/bin/relgate check -policy build/model.rg -tuples build/grants.tuples user:
 - The basic Cedar importer accepts unconditional permits and forbids with bare or equality scopes and `resource is Type`. Use simple identifiers and the `Action` type. Conditions, templates and hierarchy expressions are unsupported.
 - For a validated OpenFGA schema 1.1 model, select one principal and resource type. Each resource relation becomes an action. The line-oriented subset covers direct subjects, usersets, unions, relation references and `from`. Computed-only relations reject direct grants. Terminal actions also accept intersections of distinct named relations or one named difference. Use the fixed snapshot tool below for wildcards and conditions. Import unconditional data from a `tuple_keys` envelope separately.
 
-Run `make migration` to check the pinned upstream implementations against 137 recorded decisions and replay them across all three engines. CI runs `make migration-replay` using the recorded answers. These fixtures cover a subset. Validate your own source policies and compare decisions before switching systems.
+Run `make migration` to check the pinned upstream implementations against 177 recorded decisions (99 Cedar and 78 OpenFGA) and replay them across all three engines. CI runs `make migration-replay` using the recorded answers. These fixtures cover a subset. Validate your own source policies and compare decisions before switching systems.
 
 ### Validate a Cedar projection
 
@@ -331,7 +345,7 @@ cd examples/migration
 cd ../..
 ```
 
-The importer accepts validated Cedar with equality, matching type scopes, transitive entity membership and explicitly bound equality slots. One binding per slot applies to the whole input. Parent rows use `child parent ancestor`. Membership is expanded into a fixed list at import time. Reimport after hierarchy changes. Empty projections are rejected. A single `when` clause accepts flat comparisons joined by AND and OR. A single `unless` accepts a conjunction. Nested expressions and functions are unsupported.
+The importer accepts validated Cedar with equality, matching type scopes, transitive entity membership and explicitly bound equality slots. One binding per slot applies to the whole input. Parent rows use `child parent ancestor`. Membership is expanded into a fixed list at import time. Reimport after hierarchy changes. Empty projections are rejected. A single `when` clause accepts flat comparisons joined by AND and OR. A single [`unless` clause](examples/migration/cedar.md) accepts a flat conjunction or a flat disjunction. Mixing AND and OR in that clause is unsupported. Nested expressions and functions are unsupported.
 
 Prefix an import with `compatibility` for a JSON report. Unsupported input returns exit code 2 with no translated policy. Compare captured upstream decisions using `compare` with one `principal action resource [attributes]|allow` or `|deny` per line.
 
@@ -357,7 +371,7 @@ The [Go service](service/README.md) supports REST, gRPC, PostgreSQL snapshot rea
 
 **Relgate 0.2 is in development.** All eight initial phases are on `main`. Independent security review is the first priority before sensitive use. Public SDK releases and a live Kubernetes rollout are still pending.
 
-![Completed phases include the policy language, native engines, validation and updates, tools and benchmarks, service and delivery, typed JSON v2, migration tools and selective index updates. Five proposed priorities follow.](design/assets/roadmap.svg)
+![Completed phases include the policy language, native engines, validation and updates, tools and benchmarks, service and delivery, typed JSON v2, migration tools and selective index updates. Five workstreams track readiness for 1.0.](design/assets/roadmap.svg)
 
 <details>
 <summary><strong>Explore the eight completed phases</strong></summary>
@@ -375,12 +389,12 @@ The [Go service](service/README.md) supports REST, gRPC, PostgreSQL snapshot rea
 
 </details>
 
-### Next priorities
+### Progress toward 1.0
 
 1. **[Independent security review](ROADMAP.md#1-independent-security-review)** — Review tenant isolation, parser consistency, revocation and service trust boundaries.
-2. **[Shared group updates](ROADMAP.md#2-shared-group-updates)** — Reduce rebuild costs when one membership change affects many indexes.
-3. **[Benchmarks at scale](ROADMAP.md#3-comparable-scale-benchmarks)** — Compare equivalent workloads with larger Cedar policy sets and persistent OpenFGA storage.
-4. **[Compatibility and authoring](ROADMAP.md#4-compatibility-and-authoring)** — Expand migration coverage, preserve JSON compatibility and add schema-aware editor suggestions.
-5. **[Kubernetes readiness](ROADMAP.md#5-kubernetes-readiness)** — Test encrypted transport, rollback and revocations across replicas before enabling production rollout.
+2. **[Shared group updates](ROADMAP.md#2-shared-group-updates)** — Compared four strategies against fresh traversal under concurrent reads.
+3. **[Benchmarks at scale](ROADMAP.md#3-comparable-scale-benchmarks)** — Published [Cedar and persistent OpenFGA measurements](bench/compare/README.md).
+4. **[Compatibility and authoring](ROADMAP.md#4-compatibility-and-authoring)** — Added JSON round trips, Cedar disjunctions and [schema-aware editor suggestions](editors/vscode).
+5. **[Kubernetes readiness](ROADMAP.md#5-kubernetes-readiness)** — Replica checks passed locally. The [live rollout drill](deploy/README.md#isolated-cluster-drill) remains open.
 
 [Full roadmap](ROADMAP.md) · [Release checklist](ROADMAP.md#release-checklist) · [Security guidance](SECURITY.md) · [Design system](design/README.md) · [Contributing](CONTRIBUTING.md)

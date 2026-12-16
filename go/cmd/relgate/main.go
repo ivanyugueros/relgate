@@ -122,7 +122,7 @@ func translate(args []string) (string, error) {
 
 func run(args []string) (int, error) {
 	if len(args) == 0 {
-		return 2, fmt.Errorf("usage: relgate validate|check|evaluate|batch|explain|test|fmt|to-json|to-policy|to-tuples -policy FILE [-tuples FILE] [-json FILE] [args] or relgate import-cedar|import-openfga FILE or relgate import-model FILE PRINCIPAL_TYPE RESOURCE_TYPE")
+		return 2, fmt.Errorf("usage: relgate validate|check|evaluate|batch|explain|test|fmt|to-json|to-json-v1|to-policy|to-tuples -policy FILE [-tuples FILE] [-json FILE] [args] or relgate import-cedar|import-openfga FILE or relgate import-model FILE PRINCIPAL_TYPE RESOURCE_TYPE")
 	}
 	cmd := args[0]
 	if cmd == "compatibility" || strings.HasPrefix(cmd, "import-") {
@@ -191,11 +191,15 @@ func run(args []string) (int, error) {
 		if x != nil {
 			return 2, x
 		}
-		if cmd == "to-json" {
+		if cmd == "to-json" || cmd == "to-json-v1" {
 			if f.NArg() != 0 {
 				return 2, fmt.Errorf("unexpected arguments")
 			}
-			data, x := relgate.TypedJSON(p, t)
+			encode := relgate.TypedJSON
+			if cmd == "to-json-v1" {
+				encode = relgate.LegacyJSON
+			}
+			data, x := encode(p, t)
 			if x != nil {
 				return 2, x
 			}
