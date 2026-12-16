@@ -76,6 +76,27 @@ el('theme').onclick=()=>{
  el('theme').setAttribute('aria-pressed',String(dark));
 };
 el('replay').onclick=()=>{refresh();void el('graph').offsetWidth;el('graph').className='play'};
+function convert(format){
+ const result=window.convertSnapshot(format,el('policy').value,el('tuples').value);
+ if(result.error)throw Error(result.error);
+ return result;
+}
+function setMode(mode){
+ el('format').value=mode;
+ el('tuplePanel').hidden=mode==='json';
+}
+el('format').onchange=()=>{
+ const mode=el('format').value;
+ try{
+  const result=convert(mode);
+  el('policy').value=result.policy;
+  el('tuples').value=result.tuples;
+  setMode(mode);table();refresh();evaluate();
+ }catch(e){
+  setMode(mode==='json'?'text':'json');
+  el('status').textContent='Conversion failed';el('status').dataset.ok='error';el('detail').textContent=e.message;
+ }
+};
 function evaluate(){
  if (!window.relgate) return;
  try{
@@ -85,12 +106,13 @@ function evaluate(){
    if(k<1||Object.hasOwn(attrs,name))throw Error('Use one unique key=value per line.');
    attrs[name]=line.slice(k+1);
   }
-  const d=window.relgate(...['policy','tuples','principal','action','resource'].map(k=>el(k).value),JSON.stringify(attrs));
+  const source=el('format').value==='json'?convert('text'):{policy:el('policy').value,tuples:el('tuples').value};
+  const d=window.relgate(source.policy,source.tuples,...['principal','action','resource'].map(k=>el(k).value),JSON.stringify(attrs));
   if(d.error)throw Error(d.error);
   el('status').textContent=d.Allowed?'Allow':'Deny';
   el('status').dataset.ok=String(d.Allowed);
   const rows=(d.Rules||[]).map(r=>{
-   const words=el('policy').value.split('\n').map(l=>l.trim().split(/\s+/)).find(w=>w[0]===r.Effect&&w[1]===r.ID)||[];
+   const words=source.policy.split('\n').map(l=>l.trim().split(/\s+/)).find(w=>w[0]===r.Effect&&w[1]===r.ID)||[];
    const tests=[];
    for(let i=5;i<words.length;){
     const len=words[i]==='rel'?2:3;
@@ -110,11 +132,11 @@ function preset(key){
  table();refresh();evaluate();
 }
 document.querySelectorAll('[data-case]').forEach(b=>b.onclick=()=>preset(b.dataset.case));
-el('reset').onclick=()=>{for(const k of ['policy','tuples'])el(k).value=el(k).defaultValue;preset('inherited')};
+el('reset').onclick=()=>{setMode('text');for(const k of ['policy','tuples'])el(k).value=el(k).defaultValue;preset('inherited')};
 el('check').onclick=evaluate;
 document.addEventListener('input',event=>{if(event.target===el('tuples'))table();refresh();el('status').textContent='Run to update';el('status').removeAttribute('data-ok');el('detail').textContent=''});
 preset('inherited');
 const go=new Go();
 WebAssembly.instantiate(Uint8Array.from(atob('@@WASM@@'),c=>c.charCodeAt(0)),go.importObject).then(({instance})=>{
- go.run(instance);el('check').disabled=false;el('check').textContent='Evaluate request';evaluate()
+ go.run(instance);el('format').disabled=false;el('check').disabled=false;el('check').textContent='Evaluate request';evaluate()
 }).catch(e=>el('status').textContent=e.message);

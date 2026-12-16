@@ -80,3 +80,19 @@ fn update_and_explain() {
     assert!(trace.decision.allowed);
     assert_eq!(trace.rules[0].conditions, [true]);
 }
+
+#[test]
+fn typed_json() {
+    let e = Engine::compile_json(&std::fs::read_to_string("../examples/typed-v2.json").unwrap())
+        .unwrap();
+    let a = [
+        ("principal.tenant", "a"),
+        ("resource.tenant", "a"),
+        ("context.mfa", "false"),
+        ("context.level", "5"),
+    ]
+    .map(|(k, v)| (k.to_owned(), v.to_owned()))
+    .into();
+    assert!(e.check("user:1042", "read", "doc:plan", &a).allowed);
+    assert!(!e.check("user:2087", "read", "doc:plan", &a).allowed);
+}

@@ -70,3 +70,33 @@ func TestJSON(t *testing.T) {
 		}
 	}
 }
+
+func TestTypedJSON(t *testing.T) {
+	read := func(file string) string {
+		b, err := os.ReadFile("../examples/" + file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	doc, err := TypedJSON(read("typed.rg"), read("docs.tuples"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, tu, err := SnapshotText(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	again, err := TypedJSON(p, tu)
+	if err != nil || doc != again {
+		t.Fatal("unstable round trip", err)
+	}
+	e, err := CompileJSON(read("typed-v2.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	attrs := map[string]string{"principal.tenant": "a", "resource.tenant": "a", "context.mfa": "false", "context.level": "5"}
+	if !e.Check("user:1042", "read", "doc:plan", attrs).Allowed || e.Check("user:2087", "read", "doc:plan", attrs).Allowed {
+		t.Fatal("v2 disjunction or forbid")
+	}
+}

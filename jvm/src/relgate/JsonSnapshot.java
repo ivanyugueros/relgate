@@ -47,17 +47,54 @@ final class JsonSnapshot {
         try (JsonParser p = FACTORY.createParser(source)) {
             p.nextToken();
             JsonSnapshot doc = new JsonSnapshot(p, 0);
-            require(p.nextToken() == null && doc.fields("version","[]rules","[]derivations","[]tuples")
-                    && doc.words.get("version").equals("1"), "invalid snapshot or version");
-            return doc.lower();
+            boolean typed = "2".equals(doc.words.get("version"));
+            require(p.nextToken() == null && (typed
+                ? doc.fields("version","[]declarations","[]rules","[]derivations","[]tuples")
+                : "1".equals(doc.words.get("version")) && doc.fields("version","[]rules","[]derivations","[]tuples")),
+                "invalid snapshot or version");
+            return doc.lower(typed);
         } catch (IOException e) {
             throw new IllegalArgumentException("invalid JSON", e);
         }
     }
 
-    private Engine lower() {
+    private String declaration() {
+        String kind = words.getOrDefault("kind", "");
+        String[] keys = switch (kind) {
+            case "schema" -> new String[]{"kind","principal","resource","actions"};
+            case "relation" -> new String[]{"kind","type","name","subjects"};
+            case "computed" -> new String[]{"kind","type","name"};
+            case "field" -> new String[]{"kind","path","type"};
+            case "tenant" -> new String[]{"kind","key"};
+            case "limit" -> new String[]{"kind","max"};
+            case "prepare" -> new String[]{"kind","object","relation","max"};
+            default -> throw new IllegalArgumentException("unknown declaration");
+        };
+        require(fields(keys), "invalid declaration");
+        var line = new StringJoiner(" ");
+        for (String key : keys) {
+            String value = words.get(key);
+            if (key.equals("actions") || key.equals("subjects")) {
+                for (String token : value.split(",", -1)) {
+                    require(!token.isEmpty(), "empty list item");
+                    line.add(token);
+                }
+            } else line.add(value);
+        }
+        return line.toString();
+    }
+
+    private Engine lower(boolean typed) {
         var policy = new StringBuilder();
         var tuples = new StringBuilder();
+        if (typed) {
+            boolean schema = false;
+            for (var d : lists.get("declarations")) {
+                policy.append(d.declaration()).append('\n');
+                schema |= "schema".equals(d.words.get("kind"));
+            }
+            require(schema, "missing schema");
+        }
         for (var d : lists.get("derivations")) {
             require(d.fields("type","relation","target") || d.fields("type","relation","target","from"),
                     "invalid derivation");
@@ -75,6 +112,11 @@ final class JsonSnapshot {
                 .append(w.get("action")).append(' ').append(w.get("resource"));
             String join = " when ";
             for (var c : r.lists.get("when")) {
+                if (typed && c.fields("join") && "or".equals(c.words.get("join"))) {
+                    require(join.equals(" and "), "misplaced separator");
+                    join = " or ";
+                    continue;
+                }
                 policy.append(join);
                 join = " and ";
                 var t = c.words;
@@ -84,6 +126,7 @@ final class JsonSnapshot {
                     policy.append(t.get("left")).append(' ').append(t.get("op")).append(' ').append(t.get("right"));
                 }
             }
+            require(!join.equals(" or "), "trailing separator");
             policy.append('\n');
         }
         for (var t : lists.get("tuples")) {

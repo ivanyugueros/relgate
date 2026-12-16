@@ -18,8 +18,15 @@ globalThis.document = {
 for (const [, src] of html.matchAll(/<script>([^]*?)<\/script>/g)) vm.runInThisContext(src);
 setTimeout(() => {
     assert.equal(elements.status.textContent, 'Allow');
+    elements.format.value='json';
+    elements.format.onchange();
+    assert.equal(JSON.parse(elements.policy.value).version,'2');
+    assert.equal(elements.status.textContent,'Allow');
     preset('blocked');
     assert.equal(elements.status.textContent, 'Deny');
+    elements.format.value='text';
+    elements.format.onchange();
+    assert.equal(elements.status.textContent,'Deny');
     preset('expired');
     assert.equal(elements.status.textContent, 'Deny');
     elements.policy.value = 'bad';
