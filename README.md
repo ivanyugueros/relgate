@@ -149,12 +149,23 @@ See the [runnable Kotlin example](examples/Check.kt) for both text and JSON poli
 
 ### Choose a policy format
 
+Convert a typed policy and its grants into a validated [v2 snapshot](examples/typed-v2.json). Conversion preserves rule order and decisions. Comments and layout are discarded.
+
+```sh
+build/bin/relgate to-json -policy examples/typed.rg -tuples examples/docs.tuples >build/typed.json
+build/bin/relgate test -json build/typed.json examples/typed.tests
+build/bin/relgate to-policy -json build/typed.json >build/restored.rg
+build/bin/relgate to-tuples -json build/typed.json >build/restored.tuples
+```
+
+
 | Format | Best for | Example |
 | --- | --- | --- |
 | Relgate text | Handwritten rules, comments, [typed declarations](SPEC.md#typed-policies) and separate tuple updates | [Policy](examples/docs.rg) · [Tuples](examples/docs.tuples) |
+| JSON v2 | Typed snapshots, preparation budgets and disjunctions | [Schema](relgate.v2.schema.json) |
 | JSON v1 | Generated snapshots, API payloads and [JSON Schema](relgate.schema.json) validation | [Snapshot](examples/docs.json) |
 
-Both formats compile to the same engine. Typed declarations require text. JSON loading uses Serde in Rust, the Go standard library and Jackson Core on the JVM.
+Both formats compile to the same engine. Typed policies can also use [JSON v2](SPEC.md#typed-json-v2). JSON loading uses Serde in Rust, the Go standard library and Jackson Core on the JVM.
 
 <details>
 <summary><strong>Load a JSON snapshot</strong></summary>

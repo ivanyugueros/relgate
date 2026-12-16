@@ -55,7 +55,7 @@ table{width:100%;text-align:left}td input{min-width:135px}details{margin-top:12p
 <header><div class="brand"><img alt="" src="@@LOGO@@">Relgate<h1>Policy playground</h1></div>
 <div class="row"><small>Offline · Go WebAssembly</small><button id="theme" aria-pressed="false">Night mode</button></div></header>
 <nav aria-label="Example requests"><button data-case="inherited">Inherited access · Allow</button><button data-case="blocked">Explicit block · Deny</button><button data-case="expired">Expired document · Deny</button><button id="reset">Reset example</button></nav>
-<section><div><article><div class="top"><h2><label class="heading" for="policy">Policy</label></h2><small id="source">typed.rg</small></div>
+<section><div><article><div class="top"><h2><label class="heading" for="policy">Policy</label></h2><select id="format" aria-label="Policy format" disabled><option value="text">Typed text</option><option value="json">JSON v2</option></select></div>
 <div class="editor"><pre id="highlight" aria-hidden="true"></pre><textarea id="policy" spellcheck="false" wrap="off" rows="21">@@POLICY@@</textarea></div></article>
 <article id="tuplePanel"><div class="top"><h2><label class="heading" for="tuples">Relationship tuples</label></h2><button id="replay">Replay relationships</button></div>
 <textarea id="tuples" aria-label="Subject, relation and object per row" spellcheck="false" wrap="off" rows="5">@@TUPLES@@</textarea>

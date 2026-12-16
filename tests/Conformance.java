@@ -44,6 +44,10 @@ class Conformance {
             catch (IllegalArgumentException expected) { count++; continue; }
             throw new AssertionError("accepted " + line);
         }
+        var typed = Engine.compileJson(Files.readString(Path.of("examples/typed-v2.json")));
+        var attrs = Map.of("principal.tenant","a","resource.tenant","a","context.mfa","false","context.level","5");
+        if (!typed.check("user:1042","read","doc:plan",attrs).allowed() ||
+            typed.check("user:2087","read","doc:plan",attrs).allowed()) throw new AssertionError("typed snapshot");
         System.out.println(count + " cases passed");
     }
 }

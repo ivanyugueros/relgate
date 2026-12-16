@@ -78,20 +78,77 @@ func (r jsonRow) fields(names ...string) bool {
 	return true
 }
 
-// CompileJSON validates an entire version 1 JSON snapshot.
+// CompileJSON accepts legacy v1 and typed v2 snapshots.
 func CompileJSON(source string) (*Engine, error) {
-	d := json.NewDecoder(strings.NewReader(source))
-	doc, err := readRow(d, 0)
+	p, t, err := lowerJSON(source)
 	if err != nil {
 		return nil, err
 	}
-	if _, err := d.Token(); err != io.EOF || !doc.fields("version", "[]rules", "[]derivations", "[]tuples") || doc.text["version"] != "1" {
-		return nil, fmt.Errorf("invalid JSON snapshot or version")
+	return Compile(p, t)
+}
+
+// SnapshotText validates a snapshot before returning canonical policy and tuple text.
+func SnapshotText(source string) (string, string, error) {
+	p, t, err := lowerJSON(source)
+	if err == nil {
+		_, err = Compile(p, t)
+	}
+	if err != nil {
+		return "", "", err
+	}
+	return p, t, nil
+}
+
+var declarations = map[string][]string{
+	"schema": {"principal", "resource", "actions"},
+	"tenant": {"key"}, "limit": {"max"}, "prepare": {"object", "relation", "max"},
+	"relation": {"type", "name", "subjects"}, "computed": {"type", "name"}, "field": {"path", "type"},
+}
+
+func lowerJSON(source string) (string, string, error) {
+	d := json.NewDecoder(strings.NewReader(source))
+	doc, err := readRow(d, 0)
+	if err != nil {
+		return "", "", err
+	}
+	typed := doc.text["version"] == "2"
+	fields := []string{"version", "[]rules", "[]derivations", "[]tuples"}
+	if typed {
+		fields = append(fields, "[]declarations")
+	}
+	if _, err := d.Token(); err != io.EOF || !doc.fields(fields...) || !typed && doc.text["version"] != "1" {
+		return "", "", fmt.Errorf("invalid JSON snapshot or version")
 	}
 	var policy, tuples strings.Builder
+	schema := false
+	for i, r := range doc.lists["declarations"] {
+		kind := r.text["kind"]
+		keys, ok := declarations[kind]
+		if !ok || !r.fields(append([]string{"kind"}, keys...)...) {
+			return "", "", fmt.Errorf("invalid declarations[%d]", i)
+		}
+		schema = schema || kind == "schema"
+		policy.WriteString(kind)
+		for _, k := range keys {
+			v := r.text[k]
+			if k == "actions" || k == "subjects" {
+				for _, word := range strings.Split(v, ",") {
+					if word == "" {
+						return "", "", fmt.Errorf("invalid list at declarations[%d]", i)
+					}
+				}
+				v = strings.ReplaceAll(v, ",", " ")
+			}
+			policy.WriteString(" " + v)
+		}
+		policy.WriteByte('\n')
+	}
+	if typed && !schema {
+		return "", "", fmt.Errorf("missing schema")
+	}
 	for i, r := range doc.lists["derivations"] {
 		if !r.fields("type", "relation", "target") && !r.fields("type", "relation", "target", "from") {
-			return nil, fmt.Errorf("invalid derivations[%d]", i)
+			return "", "", fmt.Errorf("invalid derivations[%d]", i)
 		}
 		v := r.text
 		fmt.Fprintf(&policy, "derive %s %s %s", v["type"], v["relation"], v["target"])
@@ -103,31 +160,93 @@ func CompileJSON(source string) (*Engine, error) {
 	for i, r := range doc.lists["rules"] {
 		v := r.text
 		if !r.fields("effect", "id", "action", "resource", "[]when") || (v["effect"] != "permit" && v["effect"] != "forbid") {
-			return nil, fmt.Errorf("invalid rules[%d]", i)
+			return "", "", fmt.Errorf("invalid rules[%d]", i)
 		}
 		fmt.Fprintf(&policy, "%s %s %s %s", v["effect"], v["id"], v["action"], v["resource"])
+		join := " when "
 		for j, c := range r.lists["when"] {
-			if j == 0 {
-				policy.WriteString(" when ")
-			} else {
-				policy.WriteString(" and ")
+			if typed && c.fields("join") && c.text["join"] == "or" {
+				if join != " and " || j+1 == len(r.lists["when"]) {
+					return "", "", fmt.Errorf("misplaced or")
+				}
+				join = " or "
+				continue
 			}
+			policy.WriteString(join)
+			join = " and "
 			t := c.text
 			if c.fields("relation") {
 				fmt.Fprintf(&policy, "rel %s", t["relation"])
 			} else if c.fields("left", "op", "right") && field(t["left"]) {
 				fmt.Fprintf(&policy, "%s %s %s", t["left"], t["op"], t["right"])
 			} else {
-				return nil, fmt.Errorf("invalid rules[%d].when[%d]", i, j)
+				return "", "", fmt.Errorf("invalid rules[%d].when[%d]", i, j)
 			}
 		}
 		policy.WriteByte('\n')
 	}
 	for i, r := range doc.lists["tuples"] {
 		if !r.fields("user", "relation", "object") {
-			return nil, fmt.Errorf("invalid tuples[%d]", i)
+			return "", "", fmt.Errorf("invalid tuples[%d]", i)
 		}
 		fmt.Fprintf(&tuples, "%s %s %s\n", r.text["user"], r.text["relation"], r.text["object"])
 	}
-	return Compile(policy.String(), tuples.String())
+	return policy.String(), tuples.String(), nil
+}
+
+// TypedJSON converts validated typed policy and tuple text into a v2 snapshot.
+func TypedJSON(policy, tuples string) (string, error) {
+	if _, err := Compile(policy, tuples); err != nil {
+		return "", err
+	}
+	type row map[string]any
+	decl, deriv, rules, edges := []row{}, []row{}, []row{}, []row{}
+	schema := false
+	for _, line := range strings.Split(policy, "\n") {
+		w := words(line)
+		if len(w) == 0 {
+			continue
+		}
+		if keys, ok := declarations[w[0]]; ok {
+			d := row{"kind": w[0]}
+			schema = schema || w[0] == "schema"
+			for i, k := range keys {
+				d[k] = w[i+1]
+				if k == "actions" || k == "subjects" {
+					d[k] = strings.Join(w[i+1:], ",")
+				}
+			}
+			decl = append(decl, d)
+		} else if w[0] == "derive" {
+			d := row{"type": w[1], "relation": w[2], "target": w[3]}
+			if len(w) == 6 {
+				d["from"] = w[5]
+			}
+			deriv = append(deriv, d)
+		} else {
+			tests, _ := parseTests(w[4:], true)
+			conditions := []row{}
+			for _, t := range tests {
+				switch t.op {
+				case "rel":
+					conditions = append(conditions, row{"relation": t.right})
+				case "or":
+					conditions = append(conditions, row{"join": "or"})
+				default:
+					conditions = append(conditions, row{"left": t.left, "op": t.op, "right": t.right})
+				}
+			}
+			rules = append(rules, row{"effect": w[0], "id": w[1], "action": w[2], "resource": w[3], "when": conditions})
+		}
+	}
+	if !schema {
+		return "", fmt.Errorf("v2 requires a typed schema")
+	}
+	for _, line := range strings.Split(tuples, "\n") {
+		if w := words(line); len(w) > 0 {
+			edges = append(edges, row{"user": w[0], "relation": w[1], "object": w[2]})
+		}
+	}
+	data, err := json.MarshalIndent(row{"version": "2", "declarations": decl, "derivations": deriv, "rules": rules, "tuples": edges}, "", "  ")
+	return string(data), err
 }

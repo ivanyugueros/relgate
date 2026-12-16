@@ -42,7 +42,7 @@ func request(engine *relgate.Engine, args []string) (relgate.Explanation, error)
 
 func run(args []string) (int, error) {
 	if len(args) == 0 {
-		return 2, fmt.Errorf("usage: relgate validate|check|explain|test|fmt -policy FILE [-tuples FILE] [-json FILE] [args] or relgate import-cedar|import-openfga FILE or relgate import-model FILE PRINCIPAL_TYPE RESOURCE_TYPE")
+		return 2, fmt.Errorf("usage: relgate validate|check|explain|test|fmt|to-json|to-policy|to-tuples -policy FILE [-tuples FILE] [-json FILE] [args] or relgate import-cedar|import-openfga FILE or relgate import-model FILE PRINCIPAL_TYPE RESOURCE_TYPE")
 	}
 	cmd := args[0]
 	if cmd == "import-model" {
@@ -82,7 +82,7 @@ func run(args []string) (int, error) {
 	f := flag.NewFlagSet(cmd, flag.ContinueOnError)
 	policy := f.String("policy", "", "policy file")
 	tuples := f.String("tuples", "", "tuple file")
-	snapshot := f.String("json", "", "v1 JSON snapshot")
+	snapshot := f.String("json", "", "v1 or v2 JSON snapshot")
 	if err := f.Parse(args[1:]); err != nil {
 		return 2, err
 	}
@@ -99,11 +99,37 @@ func run(args []string) (int, error) {
 		if x != nil {
 			return 2, x
 		}
+		if cmd == "to-policy" || cmd == "to-tuples" {
+			if f.NArg() != 0 {
+				return 2, fmt.Errorf("unexpected arguments")
+			}
+			policy, tuples, x := relgate.SnapshotText(doc)
+			if x != nil {
+				return 2, x
+			}
+			if cmd == "to-policy" {
+				fmt.Print(policy)
+			} else {
+				fmt.Print(tuples)
+			}
+			return 0, nil
+		}
 		e, err = relgate.CompileJSON(doc)
 	} else {
 		t, x := load(*tuples)
 		if x != nil {
 			return 2, x
+		}
+		if cmd == "to-json" {
+			if f.NArg() != 0 {
+				return 2, fmt.Errorf("unexpected arguments")
+			}
+			data, x := relgate.TypedJSON(p, t)
+			if x != nil {
+				return 2, x
+			}
+			fmt.Println(data)
+			return 0, nil
 		}
 		e, err = relgate.Compile(p, t)
 	}

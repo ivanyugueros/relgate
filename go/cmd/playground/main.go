@@ -21,7 +21,23 @@ func evaluate(_ js.Value, args []js.Value) any {
 	b, _ := json.Marshal(d)
 	return js.Global().Get("JSON").Call("parse", string(b))
 }
+func convert(_ js.Value, args []js.Value) any {
+	if args[0].String() == "json" {
+		data, err := relgate.TypedJSON(args[1].String(), args[2].String())
+		if err != nil {
+			return map[string]any{"error": err.Error()}
+		}
+		return map[string]any{"policy": data, "tuples": ""}
+	}
+	p, t, err := relgate.SnapshotText(args[1].String())
+	if err != nil {
+		return map[string]any{"error": err.Error()}
+	}
+	return map[string]any{"policy": p, "tuples": t}
+}
+
 func main() {
+	js.Global().Set("convertSnapshot", js.FuncOf(convert))
 	js.Global().Set("relgate", js.FuncOf(evaluate))
 	select {}
 }
