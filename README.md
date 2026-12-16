@@ -187,11 +187,11 @@ Rust applications can create `relgate::pool::CheckPool::new(Arc::new(store), 4, 
 
 ### How much does group depth matter?
 
-On a chain of 50 groups, Cedar checked access faster than all three Relgate engines walking the graph on demand. **Prepared** rows show Relgate with membership precomputed for the same document. That brought check times below 0.4 µs in all three runtimes on this workload.
+On a chain of 50 groups, Cedar checked access faster than all three Relgate engines walking the graph on demand. Yellow **Prepared** bars show Relgate with membership precomputed for the same document. That brought check times below 0.4 µs in all three runtimes on this workload.
 
 ![Microseconds per check for direct access, one group and 50 groups. At 50 groups, prepared Relgate took 0.232–0.374 µs, Cedar 1.676 µs and OpenFGA 621.217 µs.](docs/assets/checks.svg)
 
-Each vertical step up means **10× more time**. The three scenarios are equally spaced. Each panel repeats the same Cedar and OpenFGA measurements for comparison. One caller alternated allowed and denied checks on a fixed document. These local measurements exclude compilation and network calls. Cedar used a prebuilt hierarchy and OpenFGA used its in-memory resolver.
+Each panel starts at zero and uses the linear scale shown at its top right. OpenFGA has a separate panel to keep the smaller values readable. Compare the labels in microseconds across panels. One caller alternated allowed and denied checks on a fixed document. These local measurements exclude compilation and network calls. Cedar used a prebuilt hierarchy and OpenFGA used its in-memory resolver.
 
 [Comparison table and methodology](bench/README.md#comparison-with-cedar-and-openfga) · [Raw samples](bench/results.csv)
 
