@@ -96,3 +96,39 @@ fn typed_json() {
     assert!(e.check("user:1042", "read", "doc:plan", &a).allowed);
     assert!(!e.check("user:2087", "read", "doc:plan", &a).allowed);
 }
+
+#[test]
+fn prepared_updates() {
+    for cap in [1, 100] {
+        for limit in [4, 100] {
+            let policy = format!(
+                "limit {limit}\nderive doc v member from parent\npermit p read doc when rel v"
+            );
+            let indexed = format!("prepare doc:a v {cap}\nprepare doc:b v {cap}\n{policy}");
+            let store = relgate::Store::new(Engine::compile(&indexed, "").unwrap());
+            let mut tuples = Vec::new();
+            for line in std::fs::read_to_string("../tests/updates.txt")
+                .unwrap()
+                .lines()
+            {
+                let (remove, add) = line.split_once('|').unwrap();
+                tuples.retain(|s| *s != remove);
+                if !add.is_empty() && !tuples.contains(&add) {
+                    tuples.push(add)
+                }
+                store.update(remove, add).unwrap();
+                let fresh = Engine::compile(&policy, &tuples.join("\n")).unwrap();
+                for doc in ["doc:a", "doc:b"] {
+                    for user in ["user:a", "user:b", "user:c"] {
+                        let attrs = Default::default();
+                        assert_eq!(
+                            store.snapshot().check(user, "read", doc, &attrs),
+                            fresh.check(user, "read", doc, &attrs),
+                            "{line} {doc} {user}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+}

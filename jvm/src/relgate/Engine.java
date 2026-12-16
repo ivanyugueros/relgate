@@ -27,9 +27,10 @@ public final class Engine {
     private final Map<String,String> fields;
     private final Set<String> actions;
     private String principalType, resourceType, tenant;
-    private record Closure(Map<String,Long> first, long miss) {}
+    private record Closure(Map<String,Long> first, long miss, Set<Key> deps) {}
     private final Map<Key,Long> plans = new HashMap<>();
-    private final Map<Key,Closure> prepared = new HashMap<>();
+    private Map<Key,Closure> prepared = Map.of();
+    private Map<Key,Set<Key>> dependents = Map.of();
     private long limit = Long.MAX_VALUE;
 
     private boolean declare(String[] w) {
@@ -175,6 +176,8 @@ public final class Engine {
         tenant = old.tenant;
         limit = old.limit;
         plans.putAll(old.plans);
+        prepared = old.prepared;
+        dependents = old.dependents;
     }
 
     private static int slot(Key key) {
@@ -244,11 +247,16 @@ public final class Engine {
         BitSet copied = new BitSet(256);
         e.apply(remove,true,touched,copied);
         e.apply(add,false,touched,copied);
-        e.prepare();
+        Set<Key> dirty = new HashSet<>();
+        for (Key k : touched) {
+            if (dependents.containsKey(k) && !subjects(k).equals(e.subjects(k)))
+                dirty.addAll(dependents.get(k));
+        }
+        if (!dirty.isEmpty()) e.prepare(dirty);
         return e;
     }
     /**
-     * Compile a v1 JSON snapshot.
+     * Compile a v1 or v2 JSON snapshot.
      * @param source original JSON document
      * @return immutable engine
      * @throws IllegalArgumentException on invalid input
@@ -343,7 +351,7 @@ public final class Engine {
                 throw new IllegalArgumentException("invalid preparation");
         }
         e.apply(tuples,false,null,null);
-        e.prepare();
+        e.prepare(e.plans.keySet());
         return e;
     }
 
@@ -382,13 +390,26 @@ public final class Engine {
         return entity.substring(0, entity.indexOf(':'));
     }
 
-    private void prepare() {
-        plans.forEach((key,cap) -> {
-            Budget b = new Budget(cap);
-            Closure c = new Closure(new HashMap<>(),cap);
-            walk("",key.relation,key.object,b,c);
-            if (b.left >= 0) prepared.put(key,new Closure(c.first,cap - b.left));
+    private void prepare(Set<Key> dirty) {
+        var table = new HashMap<>(prepared);
+        var reverse = new HashMap<Key,Set<Key>>();
+        dependents.forEach((dep,roots) -> {
+            var retained = new HashSet<>(roots);
+            retained.removeAll(dirty);
+            if (!retained.isEmpty()) reverse.put(dep,retained);
         });
+        for (Key key : dirty) {
+            table.remove(key);
+            long cap = plans.get(key);
+            Budget b = new Budget(cap);
+            Closure c = new Closure(new HashMap<>(), cap, new HashSet<>());
+            walk("",key.relation,key.object,b,c);
+            for (Key dep : c.deps)
+                reverse.computeIfAbsent(dep,k -> new HashSet<>()).add(key);
+            if (b.left >= 0) table.put(key,new Closure(c.first,cap - b.left,Set.of()));
+        }
+        prepared = table;
+        dependents = reverse;
     }
 
     private boolean related(String principal, String relation, String object, Budget budget) {
@@ -406,6 +427,7 @@ public final class Engine {
         while (!pending.isEmpty()) {
             Key key = pending.remove();
             if (!seen.add(key)) continue;
+            if (collect != null) collect.deps.add(key);
             for (String subject : subjects(key)) {
                 if (!budget.spend()) return false;
                 if (subject.equals(principal)) return true;
@@ -419,7 +441,9 @@ public final class Engine {
                 if (d.parent == null) {
                     pending.add(new Key(key.object, d.target));
                 } else {
-                    for (String parent : subjects(new Key(key.object, d.parent))) {
+                    var link = new Key(key.object,d.parent);
+                    if (collect != null) collect.deps.add(link);
+                    for (String parent : subjects(link)) {
                         if (!budget.spend()) return false;
                         if (!parent.contains("#")) pending.add(new Key(parent, d.target));
                     }

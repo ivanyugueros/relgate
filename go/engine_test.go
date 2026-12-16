@@ -2,6 +2,8 @@ package relgate
 
 import (
 	"os"
+	"reflect"
+
 	"strings"
 	"testing"
 )
@@ -98,5 +100,85 @@ func TestTypedJSON(t *testing.T) {
 	attrs := map[string]string{"principal.tenant": "a", "resource.tenant": "a", "context.mfa": "false", "context.level": "5"}
 	if !e.Check("user:1042", "read", "doc:plan", attrs).Allowed || e.Check("user:2087", "read", "doc:plan", attrs).Allowed {
 		t.Fatal("v2 disjunction or forbid")
+	}
+}
+
+func TestPreparedUpdates(t *testing.T) {
+	data, err := os.ReadFile("../tests/updates.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, cap := range []string{"1", "100"} {
+		for _, limit := range []string{"4", "100"} {
+			policy := "limit " + limit + "\nderive doc v member from parent\npermit p read doc when rel v"
+			e, err := Compile("prepare doc:a v "+cap+"\nprepare doc:b v "+cap+"\n"+policy, "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			store := NewStore(e)
+			var tuples []string
+			for _, line := range strings.Split(strings.TrimSpace(string(data)), "\n") {
+				remove, add, _ := strings.Cut(line, "|")
+				found := false
+				for i, t := range tuples {
+					if t == remove {
+						tuples = append(tuples[:i], tuples[i+1:]...)
+						break
+					}
+				}
+				for _, t := range tuples {
+					if t == add {
+						found = true
+					}
+				}
+				if add != "" && !found {
+					tuples = append(tuples, add)
+				}
+				if err := store.Update(remove, add); err != nil {
+					t.Fatal(err)
+				}
+				fresh, err := Compile(policy, strings.Join(tuples, "\n"))
+				if err != nil {
+					t.Fatal(err)
+				}
+				for _, doc := range []string{"doc:a", "doc:b"} {
+					for _, user := range []string{"user:a", "user:b", "user:c"} {
+						got := store.Snapshot().Check(user, "read", doc, nil)
+						want := fresh.Check(user, "read", doc, nil)
+						if !reflect.DeepEqual(got, want) {
+							t.Fatalf("%s %s %s: %+v want %+v", line, doc, user, got, want)
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+func TestPinnedReaders(t *testing.T) {
+	const grant = "user:a member group:g"
+	e, err := Compile("prepare doc:a v 100\nprepare doc:b v 100\npermit p read doc when rel v", grant+"\ngroup:g#member v doc:a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := NewStore(e)
+	cold := key{"doc:b", "v"}
+	for i := 0; i < 100; i++ {
+		pinned := store.Snapshot()
+		done := make(chan error, 1)
+		go func() { done <- store.Update(grant, "") }()
+		for j := 0; j < 20; j++ {
+			store.Snapshot().Check("user:a", "read", "doc:a", nil)
+		}
+		if err := <-done; err != nil {
+			t.Fatal(err)
+		}
+		next := store.Snapshot()
+		if next.prepared[cold] == nil || next.prepared[cold] != pinned.prepared[cold] || !pinned.Check("user:a", "read", "doc:a", nil).Allowed || next.Check("user:a", "read", "doc:a", nil).Allowed {
+			t.Fatal("incorrect snapshot after revocation")
+		}
+		if err := store.Update("", grant); err != nil {
+			t.Fatal(err)
+		}
 	}
 }

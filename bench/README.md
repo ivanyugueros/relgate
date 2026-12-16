@@ -40,7 +40,7 @@ Each process alternates 500 revocations and 500 restorations of the account’s 
 | Wide Go | 92.94 | 0.27 | 23.36 | 871.68 |
 | Wide JVM | 103.11 | 1.43 | 44.06 | 383.36 |
 
-Preparation suits repeated reads of a small number of stable relations. Every write currently rebuilds every declared index. Wide Go peak RSS rose from 178 to 239 MiB. Whole-process peak RSS includes fixture data and runtime allocation.
+Preparation suits repeated reads of a small number of stable relations. These measurements predate selective invalidation. Every write in this benchmark affects the single prepared index. Wide Go peak RSS rose from 178 to 239 MiB. Whole-process peak RSS includes fixture data and runtime allocation.
 
 The deep Rust run also sends 100,000 checks through four workers. One producer keeps 4 or 1,000 requests outstanding with a queue of the same capacity. Latency includes request creation, queueing and waiting for earlier replies in submission order. At 4 outstanding, p99 fell from 270 to 75 µs with preparation. At 1,000 outstanding it fell from 19.44 to 1.50 ms. Use a small queue when tail latency matters.
 

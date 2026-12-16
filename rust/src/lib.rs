@@ -61,9 +61,12 @@ pub struct Engine {
     model: Arc<schema::Schema>,
     limit: Option<usize>,
     plans: HashMap<(String, String), usize>,
-    prepared: Arc<HashMap<(String, String), Closure>>,
+    prepared: Arc<HashMap<EdgeKey, Arc<Closure>>>,
+    dependents: Arc<HashMap<EdgeKey, Vec<EdgeKey>>>,
 }
+type EdgeKey = (String, String);
 struct Closure {
+    deps: HashSet<EdgeKey>,
     first: HashMap<String, usize>,
     miss: usize,
 }
@@ -223,19 +226,35 @@ impl Engine {
         {
             return Err("invalid preparation".into());
         }
-        e.apply(tuples, false, false)?;
-        e.prepare();
+        e.apply(tuples, false, None)?;
+        e.prepare(None);
         Ok(e)
     }
 
     pub fn with_updates(&self, remove: &str, add: &str) -> Result<Self, String> {
         let mut next = self.clone();
-        next.apply(remove, true, true)?;
-        next.apply(add, false, true)?;
-        next.prepare();
+        let mut touched = HashSet::new();
+        next.apply(remove, true, Some(&mut touched))?;
+        next.apply(add, false, Some(&mut touched))?;
+        let mut dirty = HashSet::new();
+        for k in touched {
+            if let Some(roots) = self.dependents.get(&k) {
+                if self.edges.get(&k) != next.edges.get(&k) {
+                    dirty.extend(roots.iter().cloned());
+                }
+            }
+        }
+        if !dirty.is_empty() {
+            next.prepare(Some(&dirty));
+        }
         Ok(next)
     }
-    fn apply(&mut self, tuples: &str, remove: bool, dedup: bool) -> Result<(), String> {
+    fn apply(
+        &mut self,
+        tuples: &str,
+        remove: bool,
+        mut touched: Option<&mut HashSet<EdgeKey>>,
+    ) -> Result<(), String> {
         for (i, w) in lines(tuples) {
             if w.len() != 3
                 || !entity(w[2])
@@ -249,6 +268,9 @@ impl Engine {
                 return Err(format!("invalid tuple line {i}"));
             }
             let key = (w[2].into(), w[1].into());
+            if let Some(ref mut keys) = touched {
+                keys.insert(key.clone());
+            }
             let bucket = self.edges.edit(&key);
             if remove {
                 if let Some(list) = bucket.get_mut(&key) {
@@ -259,33 +281,49 @@ impl Engine {
                 }
             } else {
                 let list = Arc::make_mut(bucket.entry(key).or_default());
-                if !dedup || !list.iter().any(|v| v == w[0]) {
+                if touched.is_none() || !list.iter().any(|v| v == w[0]) {
                     list.push(w[0].into())
                 }
             }
         }
         Ok(())
     }
-    fn prepare(&mut self) {
+    fn prepare(&mut self, dirty: Option<&HashSet<EdgeKey>>) {
         if self.plans.is_empty() {
             return;
         }
-        let mut table = HashMap::new();
+        let mut table = (*self.prepared).clone();
+        let mut reverse = (*self.dependents).clone();
+        if let Some(dirty) = dirty {
+            reverse.retain(|_, roots| {
+                roots.retain(|k| !dirty.contains(k));
+                !roots.is_empty()
+            });
+        }
         for (key, &cap) in &self.plans {
+            if dirty.is_some_and(|set| !set.contains(key)) {
+                continue;
+            }
+            table.remove(key);
             let mut remaining = cap;
             let mut c = Closure {
+                deps: HashSet::new(),
                 first: HashMap::new(),
                 miss: cap,
             };
-            if self
+            let complete = self
                 .walk("", &key.1, &key.0, &mut remaining, Some(&mut c))
-                .is_some()
-            {
+                .is_some();
+            for dep in std::mem::take(&mut c.deps) {
+                reverse.entry(dep).or_default().push(key.clone());
+            }
+            if complete {
                 c.miss -= remaining;
-                table.insert(key.clone(), c);
+                table.insert(key.clone(), Arc::new(c));
             }
         }
         self.prepared = Arc::new(table);
+        self.dependents = Arc::new(reverse);
     }
     fn related(&self, p: &str, r: &str, obj: &str, remaining: &mut usize) -> Option<bool> {
         if !self.prepared.is_empty() {
@@ -311,6 +349,9 @@ impl Engine {
             if !seen.insert(key.clone()) {
                 continue;
             }
+            if let Some(ref mut c) = collect {
+                c.deps.insert(key.clone());
+            }
             for subject in self.edges.get(&key).into_iter().flat_map(|v| v.iter()) {
                 *remaining = remaining.checked_sub(1)?;
                 if subject == p {
@@ -333,6 +374,9 @@ impl Engine {
             {
                 *remaining = remaining.checked_sub(1)?;
                 if let Some(link) = parent {
+                    if let Some(ref mut c) = collect {
+                        c.deps.insert((key.0.clone(), link.clone()));
+                    }
                     for o in self
                         .edges
                         .get(&(key.0.clone(), link.clone()))

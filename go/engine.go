@@ -22,14 +22,15 @@ type rule struct {
 	tests                    []test
 }
 type Engine struct {
-	edges    edgeTable
-	derives  map[key][]derivation
-	rules    []rule
-	index    map[key][]int
-	model    schema
-	limit    int
-	plans    map[key]int
-	prepared map[key]closure
+	edges      edgeTable
+	derives    map[key][]derivation
+	rules      []rule
+	index      map[key][]int
+	model      schema
+	limit      int
+	plans      map[key]int
+	prepared   map[key]*closure
+	dependents map[key][]key
 }
 
 func atom(s string) bool {
@@ -177,7 +178,7 @@ func Compile(policy, tuples string) (*Engine, error) {
 	if err != nil {
 		return nil, err
 	}
-	e.prepare()
+	e.prepare(nil)
 	return e, nil
 }
 
@@ -216,24 +217,49 @@ func (b *budget) spend() bool {
 
 // Retain the cost of the first matching edge so preparation never bypasses limit.
 type closure struct {
+	deps  map[key]bool
 	first map[string]budget
 	miss  budget
 }
 
-func (e *Engine) prepare() {
-	if len(e.plans) == 0 {
+// dirty is nil on initial compilation. The previous snapshot's maps and
+// slices must remain immutable through failed publications and retries.
+func (e *Engine) prepare(dirty map[key]bool) {
+	if len(e.plans) == 0 || dirty != nil && len(dirty) == 0 {
 		return
 	}
-	e.prepared = make(map[key]closure, len(e.plans))
-	for k, n := range e.plans {
-		b := budget(n)
-		c := closure{first: make(map[string]budget), miss: b}
-		e.walk("", k.relation, k.object, &b, &c)
-		if b >= 0 {
-			c.miss -= b
-			e.prepared[k] = c
+	table := make(map[key]*closure, len(e.plans))
+	reverse := make(map[key][]key)
+	for root, c := range e.prepared {
+		if !dirty[root] {
+			table[root] = c
 		}
 	}
+	for dep, roots := range e.dependents {
+		for _, root := range roots {
+			if !dirty[root] {
+				reverse[dep] = append(reverse[dep], root)
+			}
+		}
+	}
+	for k, n := range e.plans {
+		if dirty != nil && !dirty[k] {
+			continue
+		}
+		b := budget(n)
+		c := &closure{deps: map[key]bool{}, first: map[string]budget{}, miss: b}
+		e.walk("", k.relation, k.object, &b, c)
+		// Keep the visited prefix even on fallback, so a later shrink can retry.
+		for dep := range c.deps {
+			reverse[dep] = append(reverse[dep], k)
+		}
+		c.deps = nil
+		if b >= 0 {
+			c.miss -= b
+			table[k] = c
+		}
+	}
+	e.prepared, e.dependents = table, reverse
 }
 
 func (e *Engine) related(p, rel, obj string, b *budget) bool {
@@ -276,6 +302,9 @@ func (e *Engine) walk(p, rel, obj string, b *budget, collect *closure) bool {
 			continue
 		}
 		seen[k] = true
+		if collect != nil {
+			collect.deps[k] = true
+		}
 		for _, s := range e.edges.get(k) {
 			if !b.spend() {
 				*b = -2
@@ -300,7 +329,11 @@ func (e *Engine) walk(p, rel, obj string, b *budget, collect *closure) bool {
 				pending = append(pending, key{k.object, d.target})
 				continue
 			}
-			for _, o := range e.edges.get(key{k.object, d.parent}) {
+			parent := key{k.object, d.parent}
+			if collect != nil {
+				collect.deps[parent] = true
+			}
+			for _, o := range e.edges.get(parent) {
 				if !b.spend() {
 					*b = -2
 					return false
