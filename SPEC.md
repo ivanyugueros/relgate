@@ -110,6 +110,14 @@ Evaluate every rule whose action and resource type match or use a wildcard. An u
 
 Report all matching permit and forbid IDs in source order within each list. Allow only when there is no error, at least one permit matches and no forbid matches. Otherwise deny. Successful evaluation represents absence of error as Rust None, Go empty string or JVM null.
 
+## Policy reuse and batch decisions
+
+Compiling a text policy validates its declarations, derivations and rules independently of tuples. Binding that policy to a tuple file MUST produce the same observable result as compiling both inputs together, including tuple order, duplicate costs and validation errors. Binding failure MUST NOT publish a partial snapshot or change an existing binding.
+
+A policy cache may reuse the compiled plan for identical source text. It MUST NOT carry relationship data from a binding, request attributes or decisions between checks. Literal values and imported grants encoded directly in policy text remain part of that policy. Recompile a changed fixed-snapshot import after upstream revocation.
+
+For a snapshot and a sequence of N requests, batch evaluation MUST return N ordered decisions equal to independent checks on that same snapshot. This includes duplicate requests, errors and matching IDs. Budget exhaustion or missing data denies only the affected item. A malformed transport envelope or unavailable snapshot fails the whole operation. Authenticate and supply trusted attributes for every item.
+
 ## Conformance format
 
 Each non-comment line in tests/cases.txt contains eight pipe-separated columns. They hold policy, tuples, request, attributes, outcome, permit IDs, forbid IDs and error. Semicolons encode newlines in the first two columns. Requests use principal, action and resource order. Attributes use space-separated key=value pairs. ID lists use commas. The outcome is allow, deny or reject (compile failure).

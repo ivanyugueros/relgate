@@ -42,6 +42,10 @@ func TestConformance(t *testing.T) {
 			if !reflect.DeepEqual(d, e.Explain(q[0], q[1], q[2], attrs).Decision) {
 				t.Fatalf("line %d: check and explanation disagree", i+1)
 			}
+			r := Request{q[0], q[1], q[2], attrs}
+			if !reflect.DeepEqual(d, e.Evaluate(r)) || !reflect.DeepEqual([]Decision{d, d}, e.EvaluateBatch([]Request{r, r})) {
+				t.Fatalf("line %d: check and batch disagree", i+1)
+			}
 			result := "deny"
 			if d.Allowed {
 				result = "allow"

@@ -1,5 +1,8 @@
 //! Relgate v1 authorization over an immutable relationship snapshot.
+mod cache;
 mod edges;
+pub use cache::PolicyCache;
+pub use pool::Request;
 mod json;
 pub mod pool;
 mod schema;
@@ -52,15 +55,24 @@ pub struct Decision {
     pub forbids: Vec<String>,
     pub error: Option<String>,
 }
+#[derive(Default)]
+struct Plan {
+    derives: HashMap<EdgeKey, Vec<(String, Option<String>)>>,
+    rules: Vec<Rule>,
+    index: HashMap<EdgeKey, Vec<usize>>,
+    model: schema::Schema,
+    limit: Option<usize>,
+    plans: HashMap<EdgeKey, usize>,
+}
+
+/// Reusable compiled policy without grants, prepared memberships or decisions.
+#[derive(Clone)]
+pub struct Policy(Arc<Plan>);
+
 #[derive(Default, Clone)]
 pub struct Engine {
+    plan: Arc<Plan>,
     edges: edges::Edges,
-    derives: Arc<HashMap<(String, String), Vec<(String, Option<String>)>>>,
-    rules: Arc<Vec<Rule>>,
-    index: Arc<HashMap<(String, String), Vec<usize>>>,
-    model: Arc<schema::Schema>,
-    limit: Option<usize>,
-    plans: HashMap<(String, String), usize>,
     prepared: Arc<HashMap<EdgeKey, Arc<Closure>>>,
     dependents: Arc<HashMap<EdgeKey, Vec<EdgeKey>>>,
 }
@@ -140,9 +152,10 @@ fn tests(mut w: &[&str], typed: bool) -> Option<Vec<Test>> {
     }
     Some(out)
 }
-impl Engine {
-    pub fn compile(policy: &str, tuples: &str) -> Result<Self, String> {
-        let mut e = Engine::default();
+impl Policy {
+    /// Compile and validate the static declarations, derivations and rules.
+    pub fn compile(policy: &str) -> Result<Self, String> {
+        let mut e = Plan::default();
         let mut ids = HashSet::new();
         let mut body = false;
         for (i, w) in lines(policy) {
@@ -174,7 +187,7 @@ impl Engine {
                         continue;
                     }
                     ["schema" | "tenant" | "relation" | "computed" | "field", ..] => {
-                        if !Arc::make_mut(&mut e.model).declare(&w) {
+                        if !e.model.declare(&w) {
                             return Err(err);
                         }
                         continue;
@@ -187,7 +200,7 @@ impl Engine {
                 ["derive", kind, r, target] | ["derive", kind, r, target, "from", _]
                     if w.iter().all(|s| atom(s)) && e.model.derivation(&w) =>
                 {
-                    Arc::make_mut(&mut e.derives)
+                    e.derives
                         .entry((kind.to_string(), r.to_string()))
                         .or_default()
                         .push((target.to_string(), w.get(5).map(|p| p.to_string())));
@@ -208,11 +221,11 @@ impl Engine {
                     if !e.model.rule(&rule) {
                         return Err(err);
                     }
-                    Arc::make_mut(&mut e.index)
+                    e.index
                         .entry((rule.action.clone(), rule.kind.clone()))
                         .or_default()
                         .push(e.rules.len());
-                    Arc::make_mut(&mut e.rules).push(rule)
+                    e.rules.push(rule)
                 }
                 _ => return Err(err),
             }
@@ -226,9 +239,26 @@ impl Engine {
         {
             return Err("invalid preparation".into());
         }
+        Ok(Self(Arc::new(e)))
+    }
+
+    /// Build a fresh immutable snapshot, preparing declared indexes on its grants.
+    pub fn bind(&self, tuples: &str) -> Result<Engine, String> {
+        let mut e = Engine {
+            plan: Arc::clone(&self.0),
+            edges: edges::Edges::default(),
+            prepared: Arc::default(),
+            dependents: Arc::default(),
+        };
         e.apply(tuples, false, None)?;
         e.prepare(None);
         Ok(e)
+    }
+}
+
+impl Engine {
+    pub fn compile(policy: &str, tuples: &str) -> Result<Self, String> {
+        Policy::compile(policy)?.bind(tuples)
     }
 
     pub fn with_updates(&self, remove: &str, add: &str) -> Result<Self, String> {
@@ -258,7 +288,7 @@ impl Engine {
         for (i, w) in lines(tuples) {
             if w.len() != 3
                 || !entity(w[2])
-                || !self.model.tuple(&w)
+                || !self.plan.model.tuple(&w)
                 || !atom(w[1])
                 || !(entity(w[0])
                     || w[0]
@@ -289,7 +319,7 @@ impl Engine {
         Ok(())
     }
     fn prepare(&mut self, dirty: Option<&HashSet<EdgeKey>>) {
-        if self.plans.is_empty() {
+        if self.plan.plans.is_empty() {
             return;
         }
         let mut table = (*self.prepared).clone();
@@ -300,7 +330,7 @@ impl Engine {
                 !roots.is_empty()
             });
         }
-        for (key, &cap) in &self.plans {
+        for (key, &cap) in &self.plan.plans {
             if dirty.is_some_and(|set| !set.contains(key)) {
                 continue;
             }
@@ -367,6 +397,7 @@ impl Engine {
             }
             let kind = key.0.split_once(':').unwrap().0;
             for (target, parent) in self
+                .plan
                 .derives
                 .get(&(kind.into(), key.1))
                 .into_iter()
@@ -395,6 +426,25 @@ impl Engine {
         }
         Some(false)
     }
+    /// Evaluate a request on this snapshot, using the same semantics as check.
+    pub fn evaluate(&self, request: &Request) -> Decision {
+        self.check(
+            &request.principal,
+            &request.action,
+            &request.resource,
+            &request.attrs,
+        )
+    }
+
+    /// Return one decision per request, in input order. Each check has an
+    /// independent evaluation budget and errors do not stop the batch.
+    pub fn evaluate_batch(&self, requests: &[Request]) -> Vec<Decision> {
+        requests
+            .iter()
+            .map(|request| self.evaluate(request))
+            .collect()
+    }
+
     pub fn check(
         &self,
         principal: &str,
@@ -402,7 +452,7 @@ impl Engine {
         resource: &str,
         attrs: &HashMap<String, String>,
     ) -> Decision {
-        self.evaluate(principal, action, resource, attrs, None)
+        self.evaluate_inner(principal, action, resource, attrs, None)
     }
     pub fn explain(
         &self,
@@ -412,10 +462,10 @@ impl Engine {
         attrs: &HashMap<String, String>,
     ) -> Explanation {
         let mut rules = vec![];
-        let decision = self.evaluate(p, a, r, attrs, Some(&mut rules));
+        let decision = self.evaluate_inner(p, a, r, attrs, Some(&mut rules));
         Explanation { decision, rules }
     }
-    fn evaluate(
+    fn evaluate_inner(
         &self,
         principal: &str,
         action: &str,
@@ -433,7 +483,7 @@ impl Engine {
             d.error = Some("invalid request".into());
             return d;
         }
-        d.error = self.model.request(principal, action, resource, attrs);
+        d.error = self.plan.model.request(principal, action, resource, attrs);
         if d.error.is_some() {
             return d;
         }
@@ -443,7 +493,7 @@ impl Engine {
             forbids: vec![],
             error: Some("evaluation limit".into()),
         };
-        let mut remaining = self.limit.unwrap_or(usize::MAX);
+        let mut remaining = self.plan.limit.unwrap_or(usize::MAX);
         let value = |s: &String| match s.as_str() {
             "principal" => Some(principal.to_owned()),
             "resource" => Some(resource.to_owned()),
@@ -454,7 +504,7 @@ impl Engine {
         let kind = resource.split_once(':').unwrap().0;
         let mut candidates = Vec::new();
         for (a, k) in [(action, kind), (action, "*"), ("*", kind), ("*", "*")] {
-            if let Some(indices) = self.index.get(&(a.into(), k.into())) {
+            if let Some(indices) = self.plan.index.get(&(a.into(), k.into())) {
                 if candidates.len() + indices.len() > remaining {
                     return exhausted();
                 }
@@ -467,7 +517,7 @@ impl Engine {
                 return exhausted();
             }
             remaining -= 1;
-            let rule = &self.rules[idx];
+            let rule = &self.plan.rules[idx];
             let mut matched = true;
             let mut any = false;
             let mut conditions = vec![];

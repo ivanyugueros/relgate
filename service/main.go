@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"sync"
 	"sync/atomic"
 	"syscall"
 	"time"
@@ -28,14 +29,18 @@ import (
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
 )
 
 const maxSize = 64 << 10
+const maxBatch = 256
 
 type server struct {
 	api.UnimplementedAuthorizerServer
-	engine atomic.Pointer[relgate.Engine]
-	token  string
+	engine   atomic.Pointer[relgate.Engine]
+	token    string
+	reloadMu sync.Mutex
+	policies *relgate.PolicyCache
 }
 
 func (s *server) authorized(auth string) bool {
@@ -50,7 +55,48 @@ func (s *server) decide(ctx context.Context, r *api.CheckRequest) (*api.CheckRes
 	defer span.End()
 	d := e.Check(r.Principal, r.Action, r.Resource, r.Attributes)
 	span.SetAttributes(attribute.Bool("relgate.allowed", d.Allowed), attribute.Bool("relgate.error", d.Error != ""))
-	return &api.CheckResponse{Allowed: d.Allowed, Permits: d.Permits, Forbids: d.Forbids, Error: d.Error}, nil
+	return response(d), nil
+}
+
+func response(d relgate.Decision) *api.CheckResponse {
+	return &api.CheckResponse{Allowed: d.Allowed, Permits: d.Permits, Forbids: d.Forbids, Error: d.Error}
+}
+
+func (s *server) decideBatch(ctx context.Context, batch *api.BatchRequest) (*api.BatchResponse, error) {
+	if len(batch.GetRequests()) == 0 || len(batch.Requests) > maxBatch {
+		return nil, status.Error(codes.InvalidArgument, "expected 1 to 256 requests")
+	}
+	requests := batch.Requests
+	for _, r := range requests {
+		if r == nil {
+			return nil, status.Error(codes.InvalidArgument, "missing request")
+		}
+	}
+	// Load once so an overlapping reload cannot split the batch between snapshots.
+	e := s.engine.Load()
+	if e == nil {
+		return nil, status.Error(codes.Unavailable, "snapshot unavailable")
+	}
+	_, span := otel.Tracer("relgate").Start(ctx, "relgate.batch")
+	defer span.End()
+	span.SetAttributes(attribute.Int("relgate.batch_size", len(requests)))
+	out := &api.BatchResponse{Decisions: make([]*api.CheckResponse, len(requests))}
+	// Observe cancellation between checks without returning a partial batch.
+	for i, r := range requests {
+		if err := ctx.Err(); err != nil {
+			return nil, status.FromContextError(err).Err()
+		}
+		out.Decisions[i] = response(e.Evaluate(relgate.Request{Principal: r.Principal, Action: r.Action, Resource: r.Resource, Attrs: r.Attributes}))
+	}
+	return out, nil
+}
+
+func (s *server) Batch(ctx context.Context, r *api.BatchRequest) (*api.BatchResponse, error) {
+	auth := metadata.ValueFromIncomingContext(ctx, "authorization")
+	if len(auth) != 1 || !s.authorized(auth[0]) {
+		return nil, status.Error(codes.Unauthenticated, "unauthorized")
+	}
+	return s.decideBatch(ctx, r)
 }
 
 func (s *server) Check(ctx context.Context, r *api.CheckRequest) (*api.CheckResponse, error) {
@@ -70,19 +116,29 @@ func (s *server) handler() http.Handler {
 		}
 		w.WriteHeader(204)
 	})
-	mux.HandleFunc("POST /v1/check", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("POST /v1/check", rest(s, func() *api.CheckRequest { return new(api.CheckRequest) }, s.decide))
+	mux.HandleFunc("POST /v1/batch", rest(s, func() *api.BatchRequest { return new(api.BatchRequest) }, s.decideBatch))
+	return mux
+}
+
+func rest[Req, Resp proto.Message](s *server, newReq func() Req, decide func(context.Context, Req) (Resp, error)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		if len(r.Header.Values("Authorization")) != 1 || !s.authorized(r.Header.Get("Authorization")) {
 			http.Error(w, "unauthorized", 401)
 			return
 		}
 		b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxSize))
-		var req api.CheckRequest
-		if err != nil || protojson.Unmarshal(b, &req) != nil {
+		req := newReq()
+		if err != nil || protojson.Unmarshal(b, req) != nil {
 			http.Error(w, "invalid request", 400)
 			return
 		}
-		d, err := s.decide(r.Context(), &req)
+		d, err := decide(r.Context(), req)
+		if status.Code(err) == codes.InvalidArgument {
+			http.Error(w, "invalid request", 400)
+			return
+		}
 		if err != nil {
 			http.Error(w, "snapshot unavailable", 503)
 			return
@@ -94,11 +150,21 @@ func (s *server) handler() http.Handler {
 		}
 		w.Header().Set("Content-Type", "application/json")
 		w.Write(out)
-	})
-	return mux
+	}
 }
 
-func load(ctx context.Context) (*relgate.Engine, error) {
+func (s *server) bind(source, tuples string) (*relgate.Engine, error) {
+	if s.policies == nil {
+		s.policies = relgate.NewPolicyCache(1)
+	}
+	p, err := s.policies.GetOrCompile(source)
+	if err != nil {
+		return nil, err
+	}
+	return p.Bind(tuples)
+}
+
+func (s *server) load(ctx context.Context) (*relgate.Engine, error) {
 	if dsn := os.Getenv("DATABASE_URL"); dsn != "" {
 		db, err := sql.Open("postgres", dsn)
 		if err != nil {
@@ -110,7 +176,7 @@ func load(ctx context.Context) (*relgate.Engine, error) {
 		if err != nil {
 			return nil, err
 		}
-		return relgate.Compile(p, t)
+		return s.bind(p, t)
 	}
 	p, err := os.ReadFile(env("POLICY", "policy.rg"))
 	if err != nil {
@@ -120,13 +186,18 @@ func load(ctx context.Context) (*relgate.Engine, error) {
 	if err != nil {
 		return nil, err
 	}
-	return relgate.Compile(string(p), string(t))
+	return s.bind(string(p), string(t))
 }
 
 func (s *server) reload() error {
+	s.reloadMu.Lock()
+	defer s.reloadMu.Unlock()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	e, err := load(ctx)
+	e, err := s.load(ctx)
+	if err != nil {
+		e = nil
+	}
 	// Failed reload blocks new checks until the next successful load.
 	s.engine.Store(e)
 	return err

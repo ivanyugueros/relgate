@@ -1,6 +1,6 @@
 # Relgate service
 
-The Go service embeds the native engine. It exposes `POST /v1/check`, `GET /ready`, and the [relgate.v1.Authorizer/Check](api/check.proto) RPC. The HTTP and gRPC transports share decision logic. Use it behind a trusted backend which authenticates principals and supplies authoritative attributes. A caller with the bearer token can submit arbitrary principal IDs and attributes. Do not expose it directly to end users.
+The Go service embeds the native engine. It exposes `POST /v1/check`, `POST /v1/batch`, `GET /ready` and the [relgate.v1.Authorizer](api/check.proto) Check and Batch RPCs. The HTTP and gRPC transports share decision logic. Use it behind a trusted backend which authenticates principals and supplies authoritative attributes. A caller with the bearer token can submit arbitrary principal IDs and attributes. Do not expose it directly to end users.
 
 ## Run locally
 
@@ -25,11 +25,28 @@ curl -fsS -H "Authorization: Bearer $RELGATE_TOKEN" \
 
 Pass the same bearer header in gRPC metadata. Enforce access only after a successful transport response with `allowed=true` and an empty error. Policy denial is a successful RPC or HTTP 200. Availability failures must deny. Only readiness is unauthenticated. To export OpenTelemetry spans set `OTEL_EXPORTER_OTLP_ENDPOINT` to an OTLP HTTP collector base URL and configure `OTEL_SERVICE_NAME`. The check span records allowed and error flags without raw request attributes.
 
+## Batch decisions
+
+Submit 1 to 256 checks in a single request. The 64 KiB input limit applies to the whole batch. HTTP uses `POST /v1/batch`. gRPC uses `relgate.v1.Authorizer/Batch`. Both require the same bearer token as a single check. Only trusted reloads can supply policies or tuples.
+
+```sh
+curl -fsS -H "Authorization: Bearer $RELGATE_TOKEN" \
+  -H 'Content-Type: application/json' "http://$HTTP_ADDR/v1/batch" \
+  -d '{"requests":[
+    {"principal":"user:1042","action":"read","resource":"doc:plan","attributes":{"principal.tenant":"acme","resource.tenant":"acme","context.mfa":"true","context.now":"10","resource.expires":"20"}},
+    {"principal":"user:2087","action":"read","resource":"doc:plan","attributes":{"principal.tenant":"acme","resource.tenant":"acme","context.mfa":"true","context.now":"10","resource.expires":"20"}}
+  ]}'
+```
+
+The `decisions` array contains one check response per input in the same order. For the typed example above, the first is allowed and the second is explicitly blocked. Each item starts with its own evaluation budget. A policy error denies that item and sets its `error` field. Inspect every result separately. Malformed JSON, unknown fields and invalid batch sizes reject the whole HTTP request. Rate limit by total checks as well as requests.
+
+A batch pins one snapshot for the full evaluation. In-flight batches can finish on a previous snapshot during a reload. A failed reload makes new batches unavailable until recovery.
+
 ## Snapshot sources
 
 Set POLICY and TUPLES to local file paths, or set DATABASE_URL to a PostgreSQL DSN that verifies the server identity. PostgreSQL takes precedence. Create the [table](schema.sql) and insert a row with name, policy text and tuple text. SNAPSHOT selects the row and defaults to `default`. The service needs only SELECT access. PostgreSQL loads both columns in one statement. Updates to the database are managed by the caller.
 
-Load runs on startup and SIGHUP. For files, install a consistent pair before signaling and do not write either file during reload. Use immutable, versioned configuration in deployments. The old snapshot remains active until reload finishes. A failed reload disables checks until another load succeeds. No automatic change feed, distributed invalidation or management endpoint is provided. Signal each instance promptly after a change, especially a revocation.
+Load runs on startup and SIGHUP. A one-entry cache reuses the compiled policy when its source text is unchanged. Every reload binds the current tuples into a fresh snapshot, even on a cache hit. For files, install a consistent pair before signaling and do not write either file during reload. Use immutable, versioned configuration in deployments. The old snapshot remains active until reload finishes. A failed reload disables checks until another load succeeds. No automatic change feed, distributed invalidation or management endpoint is provided. Signal each instance promptly after a change, especially a revocation.
 
 ```sh
 kill -HUP "$pid"

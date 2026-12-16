@@ -3,6 +3,59 @@ import java.util.*;
 import relgate.Engine;
 
 class Conformance {
+    static void policyAndBatch() {
+        String source = "prepare doc:d v 100\npermit p read doc when rel v and context.mfa == true";
+        var cache = new Engine.PolicyCache(2);
+        var first = cache.getOrCompile(source);
+        var second = cache.getOrCompile(source + " ");
+        if (first == second || cache.getOrCompile(new String(source)) != first)
+            throw new AssertionError("cache key");
+        try { cache.getOrCompile("broken"); throw new AssertionError(); }
+        catch (IllegalArgumentException expected) { }
+        if (cache.getOrCompile(source + " ") != second || cache.getOrCompile(source) != first)
+            throw new AssertionError("failed compilation changed cache");
+        cache.getOrCompile("permit other read doc");
+        if (cache.getOrCompile(source) != first || cache.getOrCompile(source + " ") == second)
+            throw new AssertionError("LRU eviction");
+        var bypass = new Engine.PolicyCache(0);
+        if (bypass.getOrCompile(source) == bypass.getOrCompile(source)) throw new AssertionError();
+        try { new Engine.PolicyCache(-1); throw new AssertionError(); }
+        catch (IllegalArgumentException expected) { }
+
+        var left = first.bind("user:a v doc:d");
+        try { first.bind("user:a v doc:d\nbad"); throw new AssertionError(); }
+        catch (IllegalArgumentException expected) { }
+        var right = first.bind("user:b v doc:d");
+        var attrs = new HashMap<>(Map.of("context.mfa","true"));
+        var a = new Engine.Request("user:a","read","doc:d",attrs);
+        var b = new Engine.Request("user:b","read","doc:d",attrs);
+        attrs.clear();
+        var invalid = new Engine.Request("bad","read","doc:d",Map.of());
+        var missing = new Engine.Request("user:a","read","doc:d",Map.of());
+        var batch = List.of(a,invalid,b,missing,a);
+        var results = left.evaluateBatch(batch);
+        if (!results.equals(batch.stream().map(left::evaluate).toList()) ||
+            !results.get(0).allowed() || !"invalid request".equals(results.get(1).error()) ||
+            results.get(2).allowed() || results.get(2).error() != null ||
+            !"missing attribute".equals(results.get(3).error()) || !results.get(4).allowed() ||
+            right.evaluate(a).allowed() || !right.evaluate(b).allowed() ||
+            !right.evaluateBatch(List.of()).isEmpty()) throw new AssertionError(results);
+
+        // Bulk binding preserves duplicate edges and their budget costs.
+        var limited = Engine.Policy.compile("limit 4\npermit p read doc when rel v");
+        String edges = "user:b v doc:d\nuser:a v doc:d";
+        if (!limited.bind(edges).evaluate(a).allowed() ||
+            !"evaluation limit".equals(limited.bind("user:b v doc:d\n" + edges).evaluate(a).error()))
+            throw new AssertionError("tuple load order or duplicates");
+
+        java.util.stream.IntStream.range(0,64).parallel().forEach(i -> {
+            var policy = cache.getOrCompile(source);
+            var engine = policy.bind(i % 2 == 0 ? "user:a v doc:d" : "user:b v doc:d");
+            if (policy != first || engine.evaluate(a).allowed() != (i % 2 == 0))
+                throw new AssertionError("concurrent binding");
+        });
+    }
+
     static void preparedUpdates() throws Exception {
         var updates = Files.readAllLines(Path.of("tests/updates.txt"));
         for (int cap : List.of(1,100)) for (int limit : List.of(4,100)) {
@@ -42,11 +95,15 @@ class Conformance {
         var d = e.check(q[0], q[1], q[2], attrs);
         if (!d.equals(e.explain(q[0], q[1], q[2], attrs).decision()))
             throw new AssertionError("Check and explanation disagree for " + w[2]);
+        var request = new Engine.Request(q[0],q[1],q[2],attrs);
+        if (!d.equals(e.evaluate(request)) || !List.of(d,d).equals(e.evaluateBatch(List.of(request,request))))
+            throw new AssertionError("Check and batch disagree for " + w[2]);
         return String.join("|", d.allowed() ? "allow" : "deny",
             String.join(",", d.permits()), String.join(",", d.forbids()), Objects.toString(d.error(), ""));
     }
 
     public static void main(String[] args) throws Exception {
+        policyAndBatch();
         preparedUpdates();
         int count = 0;
         Engine old = Engine.compile("prepare doc:d v 100\npermit p read doc when rel v","user:a v doc:d");
