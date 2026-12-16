@@ -7,6 +7,7 @@
   <a href="#quick-start">Quick start</a> ·
   <a href="SPEC.md">Language guide</a> ·
   <a href="#embed">SDK examples</a> ·
+  <a href="#compile-once-and-evaluate-many-requests">Batch checks</a> ·
   <a href="#performance">Benchmarks</a> ·
   <a href="design/README.md">Design system</a> ·
   <a href="#roadmap">Roadmap</a> ·
@@ -169,6 +170,55 @@ return decision.allowed();
 See the [runnable Kotlin example](examples/Check.kt) for both text and JSON policies.
 
 </details>
+
+### Compile once and evaluate many requests
+
+Keep three inputs separate. The [policy](examples/models.rg) defines behavior. The [tuples](examples/models.tuples) grant roles and relationships for one snapshot. Each [request](examples/models.requests) supplies a principal, action, resource and trusted attributes such as MFA.
+
+1. Compile a fixed policy at startup. For multiple policies, keep a bounded `PolicyCache` and look up the exact policy text. Reuse the compiled handle when the policy stays fixed.
+2. Bind trusted tuples once per data snapshot. Binding validates the tuples and builds any declared `prepare` indexes. For small grant changes, update the existing store and take a new snapshot.
+3. Evaluate one request or a list against that snapshot. Results follow input order. Each request gets a fresh budget and its own errors. Check every decision individually.
+
+| Operation | Rust | Go | Java and Kotlin |
+| --- | --- | --- | --- |
+| Compile directly | `Policy::compile(source)?` | `relgate.CompilePolicy(source)` | `Engine.Policy.compile(source)` |
+| Create a cache | `PolicyCache::new(32)` | `relgate.NewPolicyCache(32)` | `new Engine.PolicyCache(32)` in Java |
+| Get a compiled policy | `cache.get_or_compile(source)?` | `cache.GetOrCompile(source)` | `cache.getOrCompile(source)` |
+| Bind a snapshot | `policy.bind(tuples)?` | `policy.Bind(tuples)` | `policy.bind(tuples)` |
+| Evaluate one | `engine.evaluate(&request)` | `engine.Evaluate(request)` | `engine.evaluate(request)` |
+| Evaluate many | `engine.evaluate_batch(&requests)` | `engine.EvaluateBatch(requests)` | `engine.evaluateBatch(requests)` |
+
+For example, load the model files above into `source` and `tuples`. In Go, keep the cache outside the request handler.
+
+```go
+cache := relgate.NewPolicyCache(32)
+policy, err := cache.GetOrCompile(source)
+if err != nil { return nil, err }
+engine, err := policy.Bind(tuples)
+if err != nil { return nil, err }
+
+requests := []relgate.Request{
+    {Principal: "user:1042", Action: "publish", Resource: "doc:plan",
+        Attrs: map[string]string{"context.mfa": "true"}},
+    {Principal: "user:2087", Action: "publish", Resource: "doc:plan",
+        Attrs: map[string]string{"context.mfa": "true"}},
+}
+return engine.EvaluateBatch(requests), nil // Allow, then Deny due to the block
+```
+
+**Only compiled policy text goes in the cache.** Each cache belongs to its caller, evicts the least recently used entry and accepts zero capacity to disable storage. Bound policy size separately. Bindings share static rules while keeping relationship indexes separate. Requests and decisions are never stored in the policy cache. After revocation, use a fresh snapshot for new checks. An in-flight batch can finish on the snapshot it already holds.
+
+Try both paths with the CLI. The example batch includes denials, so it prints four decisions and exits with status 1.
+
+```sh
+make cli
+build/bin/relgate evaluate -policy examples/models.rg -tuples examples/models.tuples user:1042 publish doc:plan context.mfa=true
+build/bin/relgate batch -policy examples/models.rg -tuples examples/models.tuples examples/models.requests
+```
+
+Use one request per line with space-separated `key=value` attributes. Use `-` for requests from stdin, or pass `-json snapshot.json` instead of policy and tuple paths. Blank lines and full-line comments are ignored. Invalid syntax rejects the file before evaluation. The CLI returns 0 for all allowed, 1 for any denial and 2 for any error. The native APIs accept an empty batch. The CLI requires at least one request.
+
+For remote checks, [REST and gRPC batches](service/README.md#batch-decisions) accept 1–256 requests. The service loads policies and tuples from trusted sources and reuses the most recent compiled policy on reload.
 
 ### Choose a policy format
 

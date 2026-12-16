@@ -1,0 +1,4 @@
+user:1042 publish doc:plan context.mfa=true
+user:2087 publish doc:plan context.mfa=true
+user:1042 publish doc:plan context.mfa=false
+user:3901 export doc:plan principal.clearance=3 resource.classification=3 context.mfa=true

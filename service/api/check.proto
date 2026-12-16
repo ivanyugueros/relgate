@@ -4,6 +4,7 @@ option go_package = "github.com/ivanyugueros/relgate/service/api";
 
 service Authorizer {
   rpc Check(CheckRequest) returns (CheckResponse);
+  rpc Batch(BatchRequest) returns (BatchResponse);
 }
 message CheckRequest {
   string principal = 1;
@@ -16,4 +17,10 @@ message CheckResponse {
   repeated string permits = 2;
   repeated string forbids = 3;
   string error = 4;
+}
+message BatchRequest {
+  repeated CheckRequest requests = 1;
+}
+message BatchResponse {
+  repeated CheckResponse decisions = 1;
 }

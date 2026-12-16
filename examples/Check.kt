@@ -3,10 +3,9 @@ import java.io.File
 
 fun main() {
     checkModels()
-    val engine = Engine.compile(
-        File("examples/docs.rg").readText(),
-        File("examples/docs.tuples").readText()
-    )
+    val cache = Engine.PolicyCache(8)
+    val policy = cache.getOrCompile(File("examples/docs.rg").readText())
+    val engine = policy.bind(File("examples/docs.tuples").readText())
     val snapshot = Engine.compileJson(File("examples/docs.json").readText())
     val attrs = mapOf("context.mfa" to "true", "principal.tenant" to "acme", "resource.tenant" to "acme")
 
@@ -17,6 +16,13 @@ fun main() {
         return decision
     }
 
+    val requests = listOf("user:1042", "user:2087").map {
+        Engine.Request(it, "read", "doc:plan", attrs)
+    }
+    val batch = engine.evaluateBatch(requests)
+    check(batch == requests.map { engine.evaluate(it) })
+    check(batch[0].allowed() && !batch[1].allowed())
+    check(!policy.bind("").evaluate(requests[0]).allowed())
     check(read("user:1042").allowed())
     val blocked = read("user:2087")
     check(!blocked.allowed() && blocked.forbids() == listOf("blocked") && blocked.permits() == listOf("read_docs"))

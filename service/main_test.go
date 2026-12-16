@@ -72,6 +72,10 @@ func TestHandlers(t *testing.T) {
 			t.Fatal(w.Body.String())
 		}
 	}
+	batch, err := client.Batch(ctx, &api.BatchRequest{Requests: []*api.CheckRequest{req}})
+	if err != nil || len(batch.Decisions) != 1 || batch.Decisions[0].Allowed || len(batch.Decisions[0].Forbids) != 1 {
+		t.Fatalf("gRPC batch: %v %v", batch, err)
+	}
 	t.Setenv("POLICY", "missing-file")
 	if s.reload() == nil || post("{}", auth).Code != 503 {
 		t.Fatal("stale authorization")

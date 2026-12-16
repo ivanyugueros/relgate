@@ -157,6 +157,94 @@ func (x *CheckResponse) GetError() string {
 	return ""
 }
 
+type BatchRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Requests      []*CheckRequest        `protobuf:"bytes,1,rep,name=requests,proto3" json:"requests,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BatchRequest) Reset() {
+	*x = BatchRequest{}
+	mi := &file_api_check_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BatchRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BatchRequest) ProtoMessage() {}
+
+func (x *BatchRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_check_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BatchRequest.ProtoReflect.Descriptor instead.
+func (*BatchRequest) Descriptor() ([]byte, []int) {
+	return file_api_check_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *BatchRequest) GetRequests() []*CheckRequest {
+	if x != nil {
+		return x.Requests
+	}
+	return nil
+}
+
+type BatchResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Decisions     []*CheckResponse       `protobuf:"bytes,1,rep,name=decisions,proto3" json:"decisions,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BatchResponse) Reset() {
+	*x = BatchResponse{}
+	mi := &file_api_check_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BatchResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BatchResponse) ProtoMessage() {}
+
+func (x *BatchResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_api_check_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BatchResponse.ProtoReflect.Descriptor instead.
+func (*BatchResponse) Descriptor() ([]byte, []int) {
+	return file_api_check_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *BatchResponse) GetDecisions() []*CheckResponse {
+	if x != nil {
+		return x.Decisions
+	}
+	return nil
+}
+
 var File_api_check_proto protoreflect.FileDescriptor
 
 const file_api_check_proto_rawDesc = "" +
@@ -177,10 +265,15 @@ const file_api_check_proto_rawDesc = "" +
 	"\aallowed\x18\x01 \x01(\bR\aallowed\x12\x18\n" +
 	"\apermits\x18\x02 \x03(\tR\apermits\x12\x18\n" +
 	"\aforbids\x18\x03 \x03(\tR\aforbids\x12\x14\n" +
-	"\x05error\x18\x04 \x01(\tR\x05error2J\n" +
+	"\x05error\x18\x04 \x01(\tR\x05error\"D\n" +
+	"\fBatchRequest\x124\n" +
+	"\brequests\x18\x01 \x03(\v2\x18.relgate.v1.CheckRequestR\brequests\"H\n" +
+	"\rBatchResponse\x127\n" +
+	"\tdecisions\x18\x01 \x03(\v2\x19.relgate.v1.CheckResponseR\tdecisions2\x88\x01\n" +
 	"\n" +
 	"Authorizer\x12<\n" +
-	"\x05Check\x12\x18.relgate.v1.CheckRequest\x1a\x19.relgate.v1.CheckResponseB-Z+github.com/ivanyugueros/relgate/service/apib\x06proto3"
+	"\x05Check\x12\x18.relgate.v1.CheckRequest\x1a\x19.relgate.v1.CheckResponse\x12<\n" +
+	"\x05Batch\x12\x18.relgate.v1.BatchRequest\x1a\x19.relgate.v1.BatchResponseB-Z+github.com/ivanyugueros/relgate/service/apib\x06proto3"
 
 var (
 	file_api_check_proto_rawDescOnce sync.Once
@@ -194,21 +287,27 @@ func file_api_check_proto_rawDescGZIP() []byte {
 	return file_api_check_proto_rawDescData
 }
 
-var file_api_check_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
+var file_api_check_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
 var file_api_check_proto_goTypes = []any{
 	(*CheckRequest)(nil),  // 0: relgate.v1.CheckRequest
 	(*CheckResponse)(nil), // 1: relgate.v1.CheckResponse
-	nil,                   // 2: relgate.v1.CheckRequest.AttributesEntry
+	(*BatchRequest)(nil),  // 2: relgate.v1.BatchRequest
+	(*BatchResponse)(nil), // 3: relgate.v1.BatchResponse
+	nil,                   // 4: relgate.v1.CheckRequest.AttributesEntry
 }
 var file_api_check_proto_depIdxs = []int32{
-	2, // 0: relgate.v1.CheckRequest.attributes:type_name -> relgate.v1.CheckRequest.AttributesEntry
-	0, // 1: relgate.v1.Authorizer.Check:input_type -> relgate.v1.CheckRequest
-	1, // 2: relgate.v1.Authorizer.Check:output_type -> relgate.v1.CheckResponse
-	2, // [2:3] is the sub-list for method output_type
-	1, // [1:2] is the sub-list for method input_type
-	1, // [1:1] is the sub-list for extension type_name
-	1, // [1:1] is the sub-list for extension extendee
-	0, // [0:1] is the sub-list for field type_name
+	4, // 0: relgate.v1.CheckRequest.attributes:type_name -> relgate.v1.CheckRequest.AttributesEntry
+	0, // 1: relgate.v1.BatchRequest.requests:type_name -> relgate.v1.CheckRequest
+	1, // 2: relgate.v1.BatchResponse.decisions:type_name -> relgate.v1.CheckResponse
+	0, // 3: relgate.v1.Authorizer.Check:input_type -> relgate.v1.CheckRequest
+	2, // 4: relgate.v1.Authorizer.Batch:input_type -> relgate.v1.BatchRequest
+	1, // 5: relgate.v1.Authorizer.Check:output_type -> relgate.v1.CheckResponse
+	3, // 6: relgate.v1.Authorizer.Batch:output_type -> relgate.v1.BatchResponse
+	5, // [5:7] is the sub-list for method output_type
+	3, // [3:5] is the sub-list for method input_type
+	3, // [3:3] is the sub-list for extension type_name
+	3, // [3:3] is the sub-list for extension extendee
+	0, // [0:3] is the sub-list for field type_name
 }
 
 func init() { file_api_check_proto_init() }
@@ -222,7 +321,7 @@ func file_api_check_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_check_proto_rawDesc), len(file_api_check_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   3,
+			NumMessages:   5,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

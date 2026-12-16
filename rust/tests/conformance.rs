@@ -30,6 +30,17 @@ fn conformance() {
                     "line {}",
                     i + 1
                 );
+                let request = relgate::Request {
+                    principal: q[0].into(),
+                    action: q[1].into(),
+                    resource: q[2].into(),
+                    attrs,
+                };
+                assert_eq!(d, engine.evaluate(&request));
+                let batch = engine.evaluate_batch(&[request.clone(), request]);
+                assert_eq!(batch.len(), 2);
+                assert_eq!(batch[0], d);
+                assert_eq!(batch[1], d);
                 format!(
                     "{}|{}|{}|{}",
                     if d.allowed { "allow" } else { "deny" },

@@ -24,20 +24,52 @@ func load(path string) (string, error) {
 	return string(b), err
 }
 
-func request(engine *relgate.Engine, args []string) (relgate.Explanation, error) {
+func parseRequest(args []string) (relgate.Request, error) {
 	if len(args) < 3 {
-		return relgate.Explanation{}, fmt.Errorf("expected principal action resource [field=value ...]")
+		return relgate.Request{}, fmt.Errorf("expected principal action resource [field=value ...]")
 	}
 	attrs := map[string]string{}
 	for _, pair := range args[3:] {
 		k, v, ok := strings.Cut(pair, "=")
 		_, dup := attrs[k]
 		if !ok || k == "" || dup {
-			return relgate.Explanation{}, fmt.Errorf("invalid or duplicate attribute %q", k)
+			return relgate.Request{}, fmt.Errorf("invalid or duplicate attribute %q", k)
 		}
 		attrs[k] = v
 	}
-	return engine.Explain(args[0], args[1], args[2], attrs), nil
+	return relgate.Request{Principal: args[0], Action: args[1], Resource: args[2], Attrs: attrs}, nil
+}
+
+func batch(engine *relgate.Engine, source string, out io.Writer) (int, error) {
+	var requests []relgate.Request
+	for i, line := range strings.Split(source, "\n") {
+		fields := strings.Fields(line)
+		if len(fields) == 0 || strings.HasPrefix(fields[0], "//") {
+			continue
+		}
+		r, err := parseRequest(fields)
+		if err != nil {
+			return 2, fmt.Errorf("request line %d: %w", i+1, err)
+		}
+		requests = append(requests, r)
+	}
+	if len(requests) == 0 {
+		return 2, fmt.Errorf("empty request file")
+	}
+	results := engine.EvaluateBatch(requests)
+	if err := json.NewEncoder(out).Encode(results); err != nil {
+		return 2, err
+	}
+	code := 0
+	for _, d := range results {
+		if d.Error != "" {
+			return 2, nil
+		}
+		if !d.Allowed {
+			code = 1
+		}
+	}
+	return code, nil
 }
 
 func translate(args []string) (string, error) {
@@ -90,7 +122,7 @@ func translate(args []string) (string, error) {
 
 func run(args []string) (int, error) {
 	if len(args) == 0 {
-		return 2, fmt.Errorf("usage: relgate validate|check|explain|test|fmt|to-json|to-policy|to-tuples -policy FILE [-tuples FILE] [-json FILE] [args] or relgate import-cedar|import-openfga FILE or relgate import-model FILE PRINCIPAL_TYPE RESOURCE_TYPE")
+		return 2, fmt.Errorf("usage: relgate validate|check|evaluate|batch|explain|test|fmt|to-json|to-policy|to-tuples -policy FILE [-tuples FILE] [-json FILE] [args] or relgate import-cedar|import-openfga FILE or relgate import-model FILE PRINCIPAL_TYPE RESOURCE_TYPE")
 	}
 	cmd := args[0]
 	if cmd == "compatibility" || strings.HasPrefix(cmd, "import-") {
@@ -192,13 +224,27 @@ func run(args []string) (int, error) {
 			}
 			fmt.Println(line)
 		}
-	case "check", "explain":
-		d, err := request(e, f.Args())
+	case "batch":
+		if f.NArg() != 1 {
+			return 2, fmt.Errorf("expected a request file")
+		}
+		data, err := load(f.Arg(0))
 		if err != nil {
 			return 2, err
 		}
-		var out any = d.Decision
+		return batch(e, data, os.Stdout)
+	case "check", "evaluate", "explain":
+		r, err := parseRequest(f.Args())
+		if err != nil {
+			return 2, err
+		}
+		var d relgate.Decision
+		var out any
 		if cmd == "explain" {
+			trace := e.Explain(r.Principal, r.Action, r.Resource, r.Attrs)
+			d, out = trace.Decision, trace
+		} else {
+			d = e.Evaluate(r)
 			out = d
 		}
 		if err = json.NewEncoder(os.Stdout).Encode(out); err != nil {
@@ -231,10 +277,11 @@ func run(args []string) (int, error) {
 			if w[0] != "allow" && w[0] != "deny" {
 				return 2, fmt.Errorf("invalid case line %d", i+1)
 			}
-			d, err := request(e, w[1:])
+			r, err := parseRequest(w[1:])
 			if err != nil {
 				return 2, err
 			}
+			d := e.Evaluate(r)
 			if d.Error != "" || d.Allowed != (w[0] == "allow") {
 				return 1, fmt.Errorf("case line %d failed: %+v", i+1, d)
 			}

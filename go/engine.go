@@ -21,14 +21,23 @@ type rule struct {
 	effect, id, action, kind string
 	tests                    []test
 }
+
+// Policy contains immutable rules, declarations and lookup plans, without any grants.
+type Policy struct{ data policyData }
+
+type policyData struct {
+	derives map[key][]derivation
+	rules   []rule
+	index   map[key][]int
+	model   schema
+	limit   int
+	plans   map[key]int
+}
+
+// Engine binds an immutable compiled policy to one relationship snapshot.
 type Engine struct {
+	policyData
 	edges      edgeTable
-	derives    map[key][]derivation
-	rules      []rule
-	index      map[key][]int
-	model      schema
-	limit      int
-	plans      map[key]int
 	prepared   map[key]*closure
 	dependents map[key][]key
 }
@@ -82,7 +91,16 @@ func parseTests(w []string, typed bool) ([]test, bool) {
 
 // Compile validates all policy and tuple lines before returning an engine.
 func Compile(policy, tuples string) (*Engine, error) {
-	e := &Engine{index: map[key][]int{}, edges: newEdges(), derives: make(map[key][]derivation)}
+	p, err := CompilePolicy(policy)
+	if err != nil {
+		return nil, err
+	}
+	return p.Bind(tuples)
+}
+
+// CompilePolicy validates and indexes trusted text once for repeated data bindings.
+func CompilePolicy(policy string) (*Policy, error) {
+	e := policyData{index: map[key][]int{}, derives: make(map[key][]derivation)}
 	ids := map[string]bool{}
 	body := false
 	for i, l := range strings.Split(policy, "\n") {
@@ -174,6 +192,12 @@ func Compile(policy, tuples string) (*Engine, error) {
 			return nil, fmt.Errorf("invalid preparation")
 		}
 	}
+	return &Policy{data: e}, nil
+}
+
+// Bind validates a fresh tuple set. Prepared lookups belong only to this snapshot.
+func (p *Policy) Bind(tuples string) (*Engine, error) {
+	e := &Engine{policyData: p.data, edges: newEdges()}
 	err := e.eachTuple(tuples, func(k key, subject string) { bucket := e.edges.bucket(k); bucket[k] = append(bucket[k], subject) })
 	if err != nil {
 		return nil, err

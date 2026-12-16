@@ -28,7 +28,7 @@ public final class Engine {
     private final Set<String> actions;
     private String principalType, resourceType, tenant;
     private record Closure(Map<String,Long> first, long miss, Set<Key> deps) {}
-    private final Map<Key,Long> plans = new HashMap<>();
+    private final Map<Key,Long> plans;
     private Map<Key,Closure> prepared = Map.of();
     private Map<Key,Set<Key>> dependents = Map.of();
     private long limit = Long.MAX_VALUE;
@@ -153,8 +153,9 @@ public final class Engine {
     }
 
     private Engine() {
-        buckets = new ArrayList<>(256);
-        for (int i = 0; i < 256; i++) buckets.add(new HashMap<>());
+        // This template is never bound directly or exposed to callers.
+        buckets = List.of();
+        plans = new HashMap<>();
         derives = new HashMap<>();
         rules = new ArrayList<>();
         index = new HashMap<>();
@@ -163,8 +164,8 @@ public final class Engine {
         actions = new HashSet<>();
     }
 
-    private Engine(Engine old) {
-        buckets = new ArrayList<>(old.buckets);
+    private Engine(Engine old, List<Map<Key,List<String>>> buckets) {
+        this.buckets = buckets;
         derives = old.derives;
         rules = old.rules;
         index = old.index;
@@ -175,7 +176,7 @@ public final class Engine {
         resourceType = old.resourceType;
         tenant = old.tenant;
         limit = old.limit;
-        plans.putAll(old.plans);
+        plans = old.plans;
         prepared = old.prepared;
         dependents = old.dependents;
     }
@@ -242,7 +243,7 @@ public final class Engine {
      * @return new snapshot, leaving this instance unchanged
      */
     public Engine withUpdates(String remove, String add) {
-        Engine e = new Engine(this);
+        Engine e = new Engine(this, new ArrayList<>(buckets));
         Set<Key> touched = new HashSet<>();
         BitSet copied = new BitSet(256);
         e.apply(remove,true,touched,copied);
@@ -293,6 +294,74 @@ public final class Engine {
      * @throws IllegalArgumentException on invalid input
      */
     public static Engine compile(String policy, String tuples) {
+        return Policy.compile(policy).bind(tuples);
+    }
+
+    /** Immutable compiled rules and schema, independent of relationship data. */
+    public static final class Policy {
+        private final Engine template;
+
+        private Policy(Engine template) { this.template = template; }
+
+        /**
+         * Validate and index a policy without loading any tuples.
+         * @param policy exact policy text
+         * @return reusable policy
+         * @throws IllegalArgumentException for an invalid policy
+         */
+        public static Policy compile(String policy) {
+            return new Policy(compilePolicy(policy));
+        }
+
+        /**
+         * Build a fresh snapshot and its prepared indexes.
+         * @param tuples tuple text in load order
+         * @return independent immutable engine
+         * @throws IllegalArgumentException for invalid tuples
+         */
+        public Engine bind(String tuples) {
+            List<Map<Key,List<String>>> buckets = new ArrayList<>(256);
+            for (int i = 0; i < 256; i++) buckets.add(new HashMap<>());
+            Engine e = new Engine(template, buckets);
+            e.apply(tuples,false,null,null);
+            e.prepare(e.plans.keySet());
+            return e;
+        }
+    }
+
+    /** Thread-safe, caller-owned LRU of validated policies keyed by exact text. */
+    public static final class PolicyCache {
+        private final int capacity;
+        private final LinkedHashMap<String,Policy> entries = new LinkedHashMap<>(16,0.75f,true);
+
+        /**
+         * Create a bounded cache.
+         * @param capacity maximum policy count, or zero to bypass storage
+         * @throws IllegalArgumentException for a negative capacity
+         */
+        public PolicyCache(int capacity) {
+            if (capacity < 0) throw new IllegalArgumentException("negative cache capacity");
+            this.capacity = capacity;
+        }
+
+        /**
+         * Reuse a cached policy or compile it. Failed compilations leave the cache unchanged.
+         * @param policy exact policy text
+         * @return reusable policy
+         * @throws IllegalArgumentException for an invalid policy
+         */
+        public synchronized Policy getOrCompile(String policy) {
+            if (capacity == 0) return Policy.compile(policy);
+            Policy found = entries.get(policy);
+            if (found != null) return found;
+            Policy compiled = Policy.compile(policy);
+            if (entries.size() == capacity) entries.remove(entries.keySet().iterator().next());
+            entries.put(policy,compiled);
+            return compiled;
+        }
+    }
+
+    private static Engine compilePolicy(String policy) {
         Engine e = new Engine();
         Set<String> ids = new HashSet<>();
         boolean body = false;
@@ -350,8 +419,6 @@ public final class Engine {
             if (!e.resourceType.equals(kind(k.object)) || !e.relations.containsKey(new Key(e.resourceType,k.relation)))
                 throw new IllegalArgumentException("invalid preparation");
         }
-        e.apply(tuples,false,null,null);
-        e.prepare(e.plans.keySet());
         return e;
     }
 
@@ -459,6 +526,41 @@ public final class Engine {
             case "resource" -> r;
             default -> s.contains(".") ? attrs.get(s) : s;
         };
+    }
+
+    /**
+     * Immutable request for single or batch evaluation.
+     * @param principal authenticated entity ID
+     * @param action requested action
+     * @param resource target entity ID
+     * @param attrs trusted attributes copied on construction
+     */
+    public record Request(String principal, String action, String resource, Map<String,String> attrs) {
+        /** Take a defensive copy, preserving invalid attribute values for evaluation. */
+        public Request {
+            if (attrs != null) attrs = Collections.unmodifiableMap(new HashMap<>(attrs));
+        }
+    }
+
+    /**
+     * Evaluate one request on this snapshot.
+     * @param request request to check
+     * @return authoritative access decision
+     */
+    public Decision evaluate(Request request) {
+        if (request == null || request.attrs == null) return deny("invalid request");
+        return check(request.principal, request.action, request.resource, request.attrs);
+    }
+
+    /**
+     * Check requests on this snapshot with independent budgets and errors.
+     * @param requests requests in input order
+     * @return one decision per request in the same order
+     */
+    public List<Decision> evaluateBatch(List<Request> requests) {
+        var decisions = new ArrayList<Decision>(requests.size());
+        for (Request request : requests) decisions.add(evaluate(request));
+        return List.copyOf(decisions);
     }
 
     /**
