@@ -85,3 +85,21 @@ Report all matching permit and forbid IDs in source order within each list. Allo
 ## Conformance format
 
 Each non-comment line in tests/cases.txt contains eight pipe-separated columns. They hold policy, tuples, request, attributes, outcome, permit IDs, forbid IDs and error. Semicolons encode newlines in the first two columns. Requests use principal, action and resource order. Attributes use space-separated key=value pairs. ID lists use commas. The outcome is allow, deny or reject (compile failure).
+
+## Typed JSON v2
+
+The [v2 schema](relgate.v2.schema.json) adds an ordered `declarations` array to the v1 envelope and uses the string version `"2"`. Supply exactly one schema declaration. As in text, schema-dependent declarations follow it. Array order determines compilation order. The v1 schema remains unchanged.
+
+| Declaration kind | Additional string fields |
+| --- | --- |
+| schema | principal, resource, actions |
+| tenant | key |
+| limit | max |
+| prepare | object, relation, max |
+| field | path, type |
+| relation | type, name, subjects |
+| computed | type, name |
+
+Use comma-separated tokens without spaces for actions, subjects and membership lists. The ordered `when` array joins adjacent tests with AND. Insert `{"join":"or"}` between nonempty groups for OR. Leading, trailing or consecutive separators are invalid. The same operators, type checks, missing-attribute rules and budgets apply as in typed text. For example, `[{"relation":"viewer"},{"join":"or"},{"left":"context.level","op":">=","right":"2"}]` tests viewer access or a minimum level.
+
+All v1 token and duplicate-key restrictions still apply. JSON Schema verifies structure. Compile the original document to validate names, ranges, separators, references and types. Conversion preserves decisions and rule order, discarding whitespace and comments.

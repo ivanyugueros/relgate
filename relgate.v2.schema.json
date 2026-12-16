@@ -1,0 +1,394 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Relgate version 2 typed snapshot",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "derivations",
+    "rules",
+    "tuples",
+    "declarations"
+  ],
+  "properties": {
+    "version": {
+      "const": "2"
+    },
+    "derivations": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/derivation"
+      }
+    },
+    "rules": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/rule"
+      }
+    },
+    "tuples": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/tuple"
+      }
+    },
+    "declarations": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/declaration"
+      },
+      "contains": {
+        "properties": {
+          "kind": {
+            "const": "schema"
+          }
+        }
+      },
+      "maxContains": 1
+    }
+  },
+  "$defs": {
+    "atom": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]+$"
+    },
+    "scope": {
+      "anyOf": [
+        {
+          "const": "*"
+        },
+        {
+          "$ref": "#/$defs/atom"
+        }
+      ]
+    },
+    "entity": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]+:[A-Za-z0-9_-]+$"
+    },
+    "field": {
+      "type": "string",
+      "pattern": "^(principal|resource|(principal|resource|context)[.][A-Za-z0-9_-]+)$"
+    },
+    "derivation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "relation",
+        "target"
+      ],
+      "properties": {
+        "type": {
+          "$ref": "#/$defs/atom"
+        },
+        "relation": {
+          "$ref": "#/$defs/atom"
+        },
+        "target": {
+          "$ref": "#/$defs/atom"
+        },
+        "from": {
+          "$ref": "#/$defs/atom"
+        }
+      }
+    },
+    "rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "effect",
+        "action",
+        "resource",
+        "when"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/atom"
+        },
+        "effect": {
+          "enum": [
+            "permit",
+            "forbid"
+          ]
+        },
+        "action": {
+          "$ref": "#/$defs/scope"
+        },
+        "resource": {
+          "$ref": "#/$defs/scope"
+        },
+        "when": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/relationship"
+              },
+              {
+                "$ref": "#/$defs/comparison"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "join"
+                ],
+                "properties": {
+                  "join": {
+                    "const": "or"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "relationship": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "relation"
+      ],
+      "properties": {
+        "relation": {
+          "$ref": "#/$defs/atom"
+        }
+      }
+    },
+    "comparison": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "left",
+        "op",
+        "right"
+      ],
+      "properties": {
+        "left": {
+          "$ref": "#/$defs/field"
+        },
+        "op": {
+          "enum": [
+            "==",
+            "!=",
+            "<",
+            "<=",
+            ">",
+            ">=",
+            "in",
+            "notin"
+          ]
+        },
+        "right": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/atom"
+            },
+            {
+              "$ref": "#/$defs/field"
+            },
+            {
+              "$ref": "#/$defs/entity"
+            },
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_:-]+(,[A-Za-z0-9_:-]+)+$"
+            }
+          ]
+        }
+      }
+    },
+    "tuple": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "user",
+        "relation",
+        "object"
+      ],
+      "properties": {
+        "user": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+:[A-Za-z0-9_-]+(#[A-Za-z0-9_-]+)?$"
+        },
+        "relation": {
+          "$ref": "#/$defs/atom"
+        },
+        "object": {
+          "$ref": "#/$defs/entity"
+        }
+      }
+    },
+    "declaration": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "principal",
+            "resource",
+            "actions"
+          ],
+          "properties": {
+            "kind": {
+              "const": "schema"
+            },
+            "principal": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "resource": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "actions": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+(,[A-Za-z0-9_-]+)*$"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "path",
+            "type"
+          ],
+          "properties": {
+            "kind": {
+              "const": "field"
+            },
+            "path": {
+              "type": "string",
+              "pattern": "^(principal|resource|(principal|resource|context)[.][A-Za-z0-9_-]+)$"
+            },
+            "type": {
+              "enum": [
+                "string",
+                "int",
+                "bool",
+                "time"
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "key"
+          ],
+          "properties": {
+            "kind": {
+              "const": "tenant"
+            },
+            "key": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "max"
+          ],
+          "properties": {
+            "kind": {
+              "const": "limit"
+            },
+            "max": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*$"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "object",
+            "relation",
+            "max"
+          ],
+          "properties": {
+            "kind": {
+              "const": "prepare"
+            },
+            "object": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+:[A-Za-z0-9_-]+$"
+            },
+            "relation": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "max": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*$"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "type",
+            "name",
+            "subjects"
+          ],
+          "properties": {
+            "kind": {
+              "const": "relation"
+            },
+            "type": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "name": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "subjects": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+(#[A-Za-z0-9_-]+)?(,[A-Za-z0-9_-]+(#[A-Za-z0-9_-]+)?)*$"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "type",
+            "name"
+          ],
+          "properties": {
+            "kind": {
+              "const": "computed"
+            },
+            "type": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "name": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

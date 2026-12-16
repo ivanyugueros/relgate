@@ -1,0 +1,158 @@
+{
+  "version": "2",
+  "derivations": [
+    {
+      "type": "doc",
+      "relation": "viewer",
+      "target": "editor"
+    },
+    {
+      "type": "doc",
+      "relation": "viewer",
+      "target": "viewer",
+      "from": "parent"
+    },
+    {
+      "type": "doc",
+      "relation": "read",
+      "target": "viewer"
+    }
+  ],
+  "rules": [
+    {
+      "id": "read_docs",
+      "effect": "permit",
+      "action": "read",
+      "resource": "doc",
+      "when": [
+        {
+          "relation": "read"
+        },
+        {
+          "left": "context.mfa",
+          "op": "==",
+          "right": "true"
+        },
+        {
+          "join": "or"
+        },
+        {
+          "left": "context.level",
+          "op": ">=",
+          "right": "5"
+        }
+      ]
+    },
+    {
+      "id": "blocked",
+      "effect": "forbid",
+      "action": "*",
+      "resource": "doc",
+      "when": [
+        {
+          "relation": "blocked"
+        }
+      ]
+    }
+  ],
+  "tuples": [
+    {
+      "user": "user:1042",
+      "relation": "member",
+      "object": "group:staff"
+    },
+    {
+      "user": "group:staff#member",
+      "relation": "viewer",
+      "object": "folder:work"
+    },
+    {
+      "user": "folder:work",
+      "relation": "parent",
+      "object": "doc:plan"
+    },
+    {
+      "user": "user:2087",
+      "relation": "editor",
+      "object": "doc:plan"
+    },
+    {
+      "user": "user:2087",
+      "relation": "blocked",
+      "object": "doc:plan"
+    }
+  ],
+  "declarations": [
+    {
+      "kind": "schema",
+      "principal": "user",
+      "resource": "doc",
+      "actions": "read"
+    },
+    {
+      "kind": "tenant",
+      "key": "tenant"
+    },
+    {
+      "kind": "limit",
+      "max": "1000"
+    },
+    {
+      "kind": "field",
+      "path": "context.mfa",
+      "type": "bool"
+    },
+    {
+      "kind": "field",
+      "path": "context.level",
+      "type": "int"
+    },
+    {
+      "kind": "prepare",
+      "object": "doc:plan",
+      "relation": "read",
+      "max": "1000"
+    },
+    {
+      "kind": "relation",
+      "type": "group",
+      "name": "member",
+      "subjects": "user,group#member"
+    },
+    {
+      "kind": "relation",
+      "type": "folder",
+      "name": "viewer",
+      "subjects": "user,group#member"
+    },
+    {
+      "kind": "relation",
+      "type": "doc",
+      "name": "parent",
+      "subjects": "folder"
+    },
+    {
+      "kind": "relation",
+      "type": "doc",
+      "name": "editor",
+      "subjects": "user"
+    },
+    {
+      "kind": "relation",
+      "type": "doc",
+      "name": "viewer",
+      "subjects": "user,group#member"
+    },
+    {
+      "kind": "relation",
+      "type": "doc",
+      "name": "blocked",
+      "subjects": "user"
+    },
+    {
+      "kind": "computed",
+      "type": "doc",
+      "name": "read"
+    }
+  ]
+}
