@@ -1,0 +1,4 @@
+<!-- @dsCard group="Navigation" height=330 -->
+<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0;background:var(--ground);color:var(--ink);padding:16px}</style></head><body><div id="root"></div><script>
+var h=React.createElement,X=window.Relgate;ReactDOM.createRoot(document.getElementById("root")).render(h(X.Tabs,{label:'Snapshot',defaultIndex:1,items:[{label:'docs.rg',content:h(X.PolicyCode,{code:"// Editors can read. A document inherits viewers from its folder.\nderive doc viewer editor\nderive doc viewer viewer from parent\npermit read_docs read doc when rel viewer and principal.tenant == resource.tenant and context.mfa == true\nforbid blocked * doc when rel blocked"})},{label:'docs.tuples',content:h(X.PolicyCode,{code:"user:1042 member group:staff\ngroup:staff#member viewer folder:work\nfolder:work parent doc:plan\nuser:2087 editor doc:plan\nuser:2087 blocked doc:plan"})}]}));
+</script></body></html>

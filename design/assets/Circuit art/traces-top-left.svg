@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="268" height="214" viewBox="0 0 268 214"><defs>
+    <pattern id="grid" width="14" height="14" patternUnits="userSpaceOnUse">
+      <circle cx="7" cy="7" r="1.1" fill="#171717" opacity=".19"/>
+    </pattern>
+    <g id="traces">
+      <path fill="#ffda00" d="M0 0H246L178 68H111L77 102H0Z"/>
+      <path fill="url(#grid)" d="M0 0H195L139 56H102L63 95H0Z"/>
+      <g fill="none" stroke="#fff" stroke-width="3">
+        <path d="M0 21H66L92 47H155L202 0M0 35H61L87 61H122"/>
+        <path d="M117 0V14L134 31H148L179 0"/>
+        <circle cx="126" cy="61" r="4"/>
+      </g>
+      <g fill="none" stroke="#171717" stroke-width="2">
+        <path d="M0 83H69L97 55H168L222 1M0 122H95L132 85H183"/>
+        <circle cx="188" cy="85" r="5"/>
+        <path d="M0 134H100L125 109H146"/>
+        <circle cx="150" cy="109" r="4"/>
+      </g>
+      <path d="M0 169H120L158 131H204" stroke="#ffda00" stroke-width="5" fill="none"/>
+      <circle cx="210" cy="131" r="7" fill="#ffda00"/>
+      <path fill="url(#grid)" d="M0 181H166L197 150H267L203 214H0Z"/>
+    </g>
+  </defs><use href="#traces"/></svg>

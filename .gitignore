@@ -2,3 +2,4 @@
 /rust/target/
 /bench/rust/target/
 /jvm/target/
+/design/node_modules/

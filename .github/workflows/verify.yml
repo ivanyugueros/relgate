@@ -47,6 +47,8 @@ jobs:
           fi
       - run: make test properties migration-replay service playground
       - run: node playground/smoke.cjs
+      - run: make design
+      - run: node design/smoke.cjs
       - run: python3 bench/charts.py && git diff --exit-code -- docs/assets
       - run: cd rust && cargo fmt --check && cargo package --locked
       - run: cd go && go vet ./... && go test -race ./...
@@ -70,6 +72,7 @@ jobs:
           path: |
             build/bin/
             build/playground.html
+            build/design.html
             jvm/target/*.jar
             rust/target/package/*.crate
             LICENSE
