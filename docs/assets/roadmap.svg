@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="460" viewBox="0 0 880 460" role="img" aria-labelledby="title description">
+  <title id="title">Relgate development roadmap</title>
+  <desc id="description">Eight phases are on main. Independent security review is the first of five proposed priorities.</desc>
+  <defs>
+    <pattern id="grid" width="14" height="14" patternUnits="userSpaceOnUse">
+      <circle cx="7" cy="7" r="1.1" fill="#151515" opacity=".19"/>
+    </pattern>
+    <g id="done">
+      <path d="M-6-10H10V6L6 10H-10V-6Z" fill="#ffda00" stroke="#151515" stroke-width="2"/>
+      <path d="M-5 0L-2 3L5-4" stroke="#151515" stroke-width="2.5" fill="none"/>
+    </g>
+    <path id="open" d="M-6-10H10V6L6 10H-10V-6Z" fill="white" stroke="#151515" stroke-width="2"/>
+  </defs>
+  <path fill="white" d="M0 0H880V460H0Z"/>
+  <path fill="#ffda00" d="M442 0H880V460H408V366L442 332Z"/>
+  <path fill="url(#grid)" d="M644 0H880V96H790L759 65H709Z"/>
+  <g stroke="white" stroke-width="3" fill="none">
+    <path d="M688 0L724 36H769L797 64H880M715 0L738 23H781L809 51H880M815 0V12L841 38H880"/>
+    <path d="M408 409H640L668 381H750L788 343H880M408 422H654L682 394H764L802 356H880"/>
+  </g>
+  <g stroke="#151515" stroke-width="2" fill="none">
+    <path d="M36 94V402M490 104V328M816 460V420L860 376H880M880 401L831 450V460"/>
+    <path d="M880 82H789L758 51H719L668 0"/>
+    <circle cx="816" cy="414" r="5"/>
+  </g>
+  <g font-family="DejaVu Sans, Verdana, sans-serif" fill="#151515">
+    <g font-size="24" font-weight="700">
+      <text x="24" y="46">On main</text>
+      <text x="474" y="46">Up next</text>
+    </g>
+    <path d="M24 64H386M474 64H705" stroke="#151515" stroke-width="2"/>
+    <g font-size="19" font-weight="700">
+      <use href="#done" x="36" y="94"/><text x="110" y="101">Policy language</text>
+      <use href="#done" x="36" y="138"/><text x="110" y="145">Native engines</text>
+      <use href="#done" x="36" y="182"/><text x="110" y="189">Validation and updates</text>
+      <use href="#done" x="36" y="226"/><text x="110" y="233">Tools and benchmarks</text>
+      <use href="#done" x="36" y="270"/><text x="110" y="277">Service and delivery</text>
+      <use href="#done" x="36" y="314"/><text x="110" y="321">Typed JSON v2</text>
+      <use href="#done" x="36" y="358"/><text x="110" y="365">Migration tools</text>
+      <use href="#done" x="36" y="402"/><text x="110" y="409">Selective index updates</text>
+      <use href="#open" x="490" y="104"/><text x="519" y="111">Independent security review</text>
+      <use href="#open" x="490" y="160"/><text x="519" y="167">Shared group updates</text>
+      <use href="#open" x="490" y="216"/><text x="519" y="223">Benchmarks at scale</text>
+      <use href="#open" x="490" y="272"/><text x="519" y="279">Compatibility and authoring</text>
+      <use href="#open" x="490" y="328"/><text x="519" y="335">Kubernetes readiness</text>
+    </g>
+    <text font-family="DejaVu Sans Mono, monospace" font-size="17" fill="#515151">
+      <tspan x="66" y="100">01</tspan><tspan x="66" y="144">02</tspan>
+      <tspan x="66" y="188">03</tspan><tspan x="66" y="232">04</tspan>
+      <tspan x="66" y="276">05</tspan><tspan x="66" y="320">06</tspan>
+      <tspan x="66" y="364">07</tspan><tspan x="66" y="408">08</tspan>
+    </text>
+  </g>
+</svg>
