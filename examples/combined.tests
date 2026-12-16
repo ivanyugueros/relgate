@@ -1,0 +1,5 @@
+allow user:1042 read doc:plan principal.role=reviewer context.mfa=true
+deny user:1042 read doc:plan principal.role=guest context.mfa=true
+deny user:1042 read doc:plan principal.role=reviewer context.mfa=false
+deny user:3901 read doc:plan principal.role=reviewer context.mfa=true
+deny user:2087 read doc:plan principal.role=reviewer context.mfa=true

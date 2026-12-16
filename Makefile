@@ -74,6 +74,11 @@ container-files:
 image: container-files
 	docker build -t relgate:0.2.0 -f deploy/Dockerfile build/container
 
+.PHONY: design
+design: playground cli
+	build/bin/relgate test -policy examples/combined.rg -tuples examples/docs.tuples examples/combined.tests
+	cd design && npm ci --ignore-scripts --no-audit --no-fund && npm run build
+
 .PHONY: playground
 playground:
 	mkdir -p build

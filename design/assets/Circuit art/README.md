@@ -1,0 +1,1 @@
+The banner's circuit art as separate pieces. `traces-top-left` and `traces-bottom-right` anchor in those corners, and `traces-wide` is a 1600 by 720 page opening with clear space for words. The ink lines need a white ground. For the night theme use the TraceBand component.

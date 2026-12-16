@@ -1,0 +1,1 @@
+The Relgate cover introduces a page or presentation. It scales with its container and follows the current theme. Keep the product name and the circuit artwork together. The cover has no required props.

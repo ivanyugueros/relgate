@@ -1,0 +1,4 @@
+<!-- @dsCard group="Engine" height=330 -->
+<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0;background:var(--ground);color:var(--ink);padding:16px}</style></head><body><div id="root"></div><script>
+var h=React.createElement,X=window.Relgate;ReactDOM.createRoot(document.getElementById("root")).render(h(X.RelationGraph,{width:840,height:290,label:'1042 is a member of Staff, which can view Work. Plan inherits that access, so 1042 is allowed. 2087 edits Plan but is blocked, so access is denied.',nodes:[{id:'a',label:'1042',x:60,y:50,attrs:['tenant=x']},{id:'s',label:'Staff',x:280,y:50},{id:'w',label:'Work',x:490,y:50},{id:'p',label:'Plan',x:740,y:50,decision:'allow'},{id:'b',label:'2087',x:60,y:190,attrs:['tenant=x']},{id:'q',label:'Plan',x:740,y:240,decision:'deny'}],edges:[{from:'a',to:'s',relation:'member'},{from:'s',to:'w',relation:'viewer'},{from:'w',to:'p',relation:'parent'},{from:'b',to:'q',relation:'blocked'}]}));
+</script></body></html>

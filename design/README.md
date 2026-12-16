@@ -1,5 +1,41 @@
 # Relgate design system
 
+## Offline gallery
+
+Run `make design` from the repository root with Go 1.24+, Python 3, Node.js and npm. The build downloads locked dependencies and produces `build/design.html`. Open that file offline or download it from the verified GitHub Actions artifact. The live example runs the Go engine compiled to WebAssembly. The 17 component samples below it illustrate UI states.
+
+The [combined policy](../examples/combined.rg) checks a reviewer role (RBAC), membership inherited through a group and folder (ReBAC), and verified MFA (ABAC). Try these requests with the reviewer and MFA switches on.
+
+| Principal | Expected decision for reading `doc:plan` |
+| --- | --- |
+| `user:1042` | Allow through the Staff group. Turn either switch off to see which condition fails. |
+| `user:2087` | Deny because the block overrides editor access. |
+| `user:3901` | Deny because the account has no relationship to the document. |
+
+The switches simulate trusted attributes for demonstration only. In an application the server supplies those values. See the [security guidance](../SECURITY.md).
+
+Run `node design/smoke.cjs` after the build to check both themes, keyboard tabs, live decisions and the component samples with networking disabled. Set `CHROME_BIN` to the browser executable if Chrome is outside `/usr/bin/google-chrome`.
+
+## Component library
+
+Load [tokens.css](tokens.css) and [bundle.css](components/bundle.css), then React 18 and [bundle.js](components/bundle.js). The script exports `window.Relgate`. Use React DOM to mount the components. Each directory has a usage note and a preview fragment that the gallery runs with these dependencies. The [TypeScript declarations](components/index.d.ts) use React types.
+
+| Group | Components |
+| --- | --- |
+| Brand | [Cover](components/Cover) · [Logo](components/Logo) · [Icon](components/Icon) · [TraceBand](components/TraceBand) |
+| Navigation | [SiteHeader](components/SiteHeader) · [Tabs](components/Tabs) |
+| Controls | [Button](components/Button) · [Field](components/Field) · [Switch](components/Switch) · [Callout](components/Callout) |
+| Language | [PolicyCode](components/PolicyCode) · [TestChip](components/TestChip) · [TupleTable](components/TupleTable) |
+| Decisions | [RequestPanel](components/RequestPanel) · [RelationGraph](components/RelationGraph) · [Decision](components/Decision) · [RuleTrace](components/RuleTrace) |
+
+## Assets and guidelines
+
+[21 SVG icons](icons/) · [Circuit artwork](assets/Circuit%20art/) · [Logo](../docs/assets/relgate.svg) · [Banner](../docs/assets/banner.svg)
+
+[Principles](principles.md) · [Logo usage](logo.md) · [Iconography](icons.md) · [Diagrams](diagrams.md) · [Policy syntax](code.md) · [Motion](motion.md) · [Voice](voice.md)
+
+## Implementation notes
+
 Use [tokens.json](tokens.json) for tooling and [tokens.css](tokens.css) for web surfaces. Keep the two color themes in sync. The default is white with ink text and yellow panels. Set `data-theme="dark"` for night mode. Use the [original mark and banner](../docs/assets) without changing their geometry. The bundled DejaVu Sans and Mono faces are covered by the [font license](fonts/LICENSE).
 
 - Keep the order principal, action, resource, decision on narrow screens. Use 24px gutters on desktop and 16px on phones. Keep long policies on one line with local scrolling.

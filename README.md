@@ -8,6 +8,7 @@
   <a href="SPEC.md">Language guide</a> ·
   <a href="#embed">SDK examples</a> ·
   <a href="#performance">Benchmarks</a> ·
+  <a href="design/README.md">Design system</a> ·
   <a href="#roadmap">Roadmap</a> ·
   <a href="service/README.md">Service</a> ·
   <a href="LICENSE">MIT license</a>
@@ -82,6 +83,8 @@ build/bin/relgate fmt -policy examples/typed.rg
 
 <details>
 <summary><strong>Run the offline playground or install the VS Code extension</strong></summary>
+
+Run `make design` to build the [offline design gallery](design/README.md#offline-gallery). Open `build/design.html` to try a [combined policy](examples/combined.rg) with role (RBAC), attribute (ABAC) and relationship (ReBAC) checks.
 
 Run `make playground` with Go 1.24+ and Python 3, then open `build/playground.html` offline. It embeds the Go engine compiled to WebAssembly. Edit rules, tuples and attributes to inspect the decision. For VS Code, install the VSIX built from [editors/vscode](editors/vscode) for highlighting and snippet completion.
 
