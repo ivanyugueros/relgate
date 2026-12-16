@@ -64,3 +64,13 @@ helm template relgate deploy/chart
 ```
 
 For PostgreSQL tests only, set RELGATE_TEST_DATABASE to a disposable database before running `cd service && go test -race ./...`. The test creates a table and inserts and removes its own row. Regenerate the API in service/ with protoc, protoc-gen-go and protoc-gen-go-grpc using `protoc --go_out=paths=source_relative:. --go-grpc_out=paths=source_relative:. api/check.proto`.
+
+## Compare loaded snapshots
+
+To enable authenticated `GET /v1/revision`, provision the same independent random secret in `RELGATE_REVISION_KEY` on each replica of one deployment. Generate 32 random bytes with a secret manager and encode as hex. The service rejects a configured key shorter than 32 bytes or identical to the bearer token. Without the key the route returns 404. Limit access at the proxy to trusted operators because any holder of the service token can otherwise observe changes.
+
+Send the same bearer header as for checks over a private TLS proxy or mesh. A successful response contains one lowercase hex HMAC-SHA256 value followed by a newline. It covers the exact policy and tuple bytes, including whitespace and ordering. The service publishes the ID and engine together after binding succeeds. A failed reload returns 503 for this endpoint and new decisions. The unauthenticated readiness probe never reports the ID.
+
+Compare each replica with a trusted instance loaded from the approved snapshot using the same key. Also probe the expected decisions and check the image digest. IDs have no ordering and cannot prove freshness, engine equivalence or the snapshot used by an earlier call. Rotating the revision key requires restarting replicas and establishing a new reference. Rotating just the bearer token preserves the ID.
+
+Run `go test -race -run TestReplicaRevocation .` from this directory to rehearse divergent grants, failed reload, recovery and a replacement with a rotated token against isolated in-memory HTTPS servers. See the [cluster drill](../deploy/README.md#isolated-cluster-drill) for checks requiring a real cluster.

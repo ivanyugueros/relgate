@@ -122,7 +122,7 @@ For a snapshot and a sequence of N requests, batch evaluation MUST return N orde
 
 Each non-comment line in tests/cases.txt contains eight pipe-separated columns. They hold policy, tuples, request, attributes, outcome, permit IDs, forbid IDs and error. Semicolons encode newlines in the first two columns. Requests use principal, action and resource order. Attributes use space-separated key=value pairs. ID lists use commas. The outcome is allow, deny or reject (compile failure).
 
-The generated model suite also accepts a first column prefixed with `json:` containing a compact v2 snapshot. The tuple column is then empty because the snapshot carries the tuples. The remaining columns have the same meaning.
+The generated model and format suites also accept a first column prefixed with `json:` containing a compact v1 or v2 snapshot. The tuple column is then empty because the snapshot carries the tuples. The remaining columns have the same meaning.
 
 ## Typed JSON v2
 

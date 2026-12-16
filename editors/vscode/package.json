@@ -53,5 +53,16 @@
         "path": "./dark.json"
       }
     ]
-  }
+  },
+  "main": "./extension.js",
+  "activationEvents": ["onLanguage:relgate"],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": true
+    },
+    "virtualWorkspaces": {
+      "supported": true
+    }
+  },
+  "description": "Relgate policy highlighting, schema-aware completion, diagnostics and snippets."
 }

@@ -46,5 +46,17 @@ for prefix in ("", prepared):
         "user:1042 publish doc:plan|context.mfa=true|allow|publish_combined||",
     ])
 
+    # Independent tenant snapshots deliberately reuse local role and object IDs.
+    # Only the first tenant grants membership through the nested staff group.
+    scoped = prefix + policy.replace("\n", "\ntenant tenant\n", 1)
+    for tenant, expected in (("north", "allow|publish_combined||"), ("south", "deny|||")):
+        data = tuples if tenant == "north" else tuples.replace("user:1042 member group:staff\n", "")
+        request = f"user:1042 publish doc:plan|context.mfa=true principal.tenant={tenant}"
+        emit(scoped, data, [
+            f"{request} resource.tenant={tenant}|{expected}",
+            f"{request} resource.tenant=other|deny|||tenant mismatch",
+            f"{request}|deny|||tenant mismatch",
+        ])
+
 Path("build/models.txt").write_text("\n".join(rows) + "\n")
 print(f"{len(rows)} authorization model cases per engine")

@@ -161,25 +161,25 @@ func ImportCedarTyped(source string, c CedarProjection) (string, error) {
 		if m[5] != "" {
 			groups = nil
 			negate := m[5] == "unless"
-			if negate && strings.Contains(m[6], "||") {
-				return "", fmt.Errorf("unsupported unless disjunction at line %d", line)
+			// De Morgan swaps the separators as well as inverting each comparison.
+			// Mixed operators under unless would need distributive expansion.
+			alternatives, requirements := "||", "&&"
+			if negate {
+				if strings.Contains(m[6], "||") && strings.Contains(m[6], "&&") {
+					return "", fmt.Errorf("unsupported mixed operators in unless at line %d", line)
+				}
+				alternatives, requirements = "&&", "||"
 			}
-			for _, part := range strings.Split(m[6], "||") {
+			for _, part := range strings.Split(m[6], alternatives) {
 				tests := append([]string{}, common...)
-				for _, test := range strings.Split(part, "&&") {
+				for _, test := range strings.Split(part, requirements) {
 					expr, err := cedarCondition(test, model, negate)
 					if err != nil {
 						return "", fmt.Errorf("line %d: %w", line, err)
 					}
-					if negate {
-						groups = append(groups, strings.Join(append(tests, expr), " and "))
-					} else {
-						tests = append(tests, expr)
-					}
+					tests = append(tests, expr)
 				}
-				if !negate {
-					groups = append(groups, strings.Join(tests, " and "))
-				}
+				groups = append(groups, strings.Join(tests, " and "))
 			}
 		}
 		fmt.Fprintf(&out, "%s cedar_%d %s %s", m[1], n, action, model.resource)

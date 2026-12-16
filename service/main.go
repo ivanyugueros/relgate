@@ -37,10 +37,11 @@ const maxBatch = 256
 
 type server struct {
 	api.UnimplementedAuthorizerServer
-	engine   atomic.Pointer[relgate.Engine]
-	token    string
-	reloadMu sync.Mutex
-	policies *relgate.PolicyCache
+	engine      atomic.Pointer[snapshot]
+	token       string
+	revisionKey string
+	reloadMu    sync.Mutex
+	policies    *relgate.PolicyCache
 }
 
 func (s *server) authorized(auth string) bool {
@@ -116,6 +117,9 @@ func (s *server) handler() http.Handler {
 		}
 		w.WriteHeader(204)
 	})
+	if s.revisionKey != "" {
+		mux.HandleFunc("GET /v1/revision", s.snapshotRevision)
+	}
 	mux.HandleFunc("POST /v1/check", rest(s, func() *api.CheckRequest { return new(api.CheckRequest) }, s.decide))
 	mux.HandleFunc("POST /v1/batch", rest(s, func() *api.BatchRequest { return new(api.BatchRequest) }, s.decideBatch))
 	return mux
@@ -153,7 +157,7 @@ func rest[Req, Resp proto.Message](s *server, newReq func() Req, decide func(con
 	}
 }
 
-func (s *server) bind(source, tuples string) (*relgate.Engine, error) {
+func (s *server) bind(source, tuples string) (*snapshot, error) {
 	if s.policies == nil {
 		s.policies = relgate.NewPolicyCache(1)
 	}
@@ -161,10 +165,14 @@ func (s *server) bind(source, tuples string) (*relgate.Engine, error) {
 	if err != nil {
 		return nil, err
 	}
-	return p.Bind(tuples)
+	engine, err := p.Bind(tuples)
+	if err != nil {
+		return nil, err
+	}
+	return &snapshot{Engine: engine, revision: revision(s.revisionKey, source, tuples)}, nil
 }
 
-func (s *server) load(ctx context.Context) (*relgate.Engine, error) {
+func (s *server) load(ctx context.Context) (*snapshot, error) {
 	if dsn := os.Getenv("DATABASE_URL"); dsn != "" {
 		db, err := sql.Open("postgres", dsn)
 		if err != nil {
@@ -210,7 +218,10 @@ func env(k, fallback string) string {
 }
 
 func serve() error {
-	s := &server{token: os.Getenv("RELGATE_TOKEN")}
+	s := &server{token: os.Getenv("RELGATE_TOKEN"), revisionKey: os.Getenv("RELGATE_REVISION_KEY")}
+	if s.revisionKey != "" && (len(s.revisionKey) < 32 || s.revisionKey == s.token) {
+		return errors.New("set RELGATE_REVISION_KEY to a separate random secret of at least 32 bytes")
+	}
 	if len(s.token) < 32 {
 		return errors.New("set RELGATE_TOKEN to a random secret of at least 32 bytes")
 	}

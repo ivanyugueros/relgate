@@ -25,3 +25,5 @@
 {"version":"2","declarations":[{"kind":"schema","principal":"user","resource":"doc","actions":"read"}],"derivations":[],"rules":[{"effect":"permit","id":"p","action":"read","resource":"doc","when":[{"join":"or"}]}],"tuples":[]}
 {"version":"2","declarations":[{"kind":"schema","principal":"user","resource":"doc","actions":"read"},{"kind":"limit","max":"5","max":"9"}],"derivations":[],"rules":[],"tuples":[]}
 {"version":"1","declarations":[],"derivations":[],"rules":[],"tuples":[]}
+{"version":"1","derivations":[],"rules":[],"tuples":[{"user":"user:1042","relation":"member","object":"group:staff","object":"group:other"}]}
+{"version":"2","declarations":[{"kind":"schema","principal":"user","resource":"doc","actions":"read"},{"kind":"field","path":"context.mfa","type":"bool","type":"int"}],"derivations":[],"rules":[],"tuples":[]}

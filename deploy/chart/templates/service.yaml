@@ -1,3 +1,6 @@
+{{- if and .Values.requireDigest (not (regexMatch "^[^@[:space:]]+@sha256:[0-9a-f]{64}$" .Values.image)) -}}
+{{- fail "requireDigest needs an image pinned by SHA-256 digest" -}}
+{{- end -}}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -46,14 +49,21 @@ spec:
             - name: RELGATE_TOKEN
               valueFrom:
                 secretKeyRef:
-                  name: {{ .Values.tokenSecret }}
+                  name: {{ .Values.tokenSecret | quote }}
                   key: token
+            {{- with .Values.revisionKeySecret }}
+            - name: RELGATE_REVISION_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ . | quote }}
+                  key: key
+            {{- end }}
           volumeMounts:
             - {name: config, mountPath: /config, readOnly: true}
       volumes:
         - name: config
           configMap:
-            name: {{ .Values.policyConfigMap }}
+            name: {{ .Values.policyConfigMap | quote }}
 ---
 apiVersion: v1
 kind: Service

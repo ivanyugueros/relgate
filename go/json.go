@@ -196,6 +196,15 @@ func lowerJSON(source string) (string, string, error) {
 
 // TypedJSON converts validated typed policy and tuple text into a v2 snapshot.
 func TypedJSON(policy, tuples string) (string, error) {
+	return encodeSnapshot(policy, tuples, true)
+}
+
+// LegacyJSON exports v1 text without dropping declarations from typed policies.
+func LegacyJSON(policy, tuples string) (string, error) {
+	return encodeSnapshot(policy, tuples, false)
+}
+
+func encodeSnapshot(policy, tuples string, typed bool) (string, error) {
 	if _, err := Compile(policy, tuples); err != nil {
 		return "", err
 	}
@@ -224,7 +233,10 @@ func TypedJSON(policy, tuples string) (string, error) {
 			}
 			deriv = append(deriv, d)
 		} else {
-			tests, _ := parseTests(w[4:], true)
+			tests, valid := parseTests(w[4:], typed)
+			if !valid {
+				return "", fmt.Errorf("cannot represent rule %s", w[1])
+			}
 			conditions := []row{}
 			for _, t := range tests {
 				switch t.op {
@@ -239,7 +251,7 @@ func TypedJSON(policy, tuples string) (string, error) {
 			rules = append(rules, row{"effect": w[0], "id": w[1], "action": w[2], "resource": w[3], "when": conditions})
 		}
 	}
-	if !schema {
+	if typed && !schema {
 		return "", fmt.Errorf("v2 requires a typed schema")
 	}
 	for _, line := range strings.Split(tuples, "\n") {
@@ -247,6 +259,12 @@ func TypedJSON(policy, tuples string) (string, error) {
 			edges = append(edges, row{"user": w[0], "relation": w[1], "object": w[2]})
 		}
 	}
-	data, err := json.MarshalIndent(row{"version": "2", "declarations": decl, "derivations": deriv, "rules": rules, "tuples": edges}, "", "  ")
+	doc := row{"version": "1", "derivations": deriv, "rules": rules, "tuples": edges}
+	if typed {
+		doc["version"], doc["declarations"] = "2", decl
+	} else if len(decl) != 0 {
+		return "", fmt.Errorf("v1 cannot represent declarations")
+	}
+	data, err := json.MarshalIndent(doc, "", "  ")
 	return string(data), err
 }
