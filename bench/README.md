@@ -71,3 +71,5 @@ On this four-CPU machine, four Rust workers sustained higher throughput and a mu
 ## Reproduce
 
 From the repository root run `make benchmark` and `make scale` with the toolchains above, Make, curl, sha256sum and Python 3. First builds need network access. The scale target requires Linux, JDK 21, adequate memory and permission to start 1,000 threads. It writes large local fixtures under build/. All targets write new results under build/ and leave checked-in measurements intact. Use `python3 bench/summary.py bench/results.csv` to print the original batch medians and ranges.
+
+Run `python3 bench/charts.py` from the repository root to regenerate the [README charts](../README.md#performance) from the checked-in `bench/results.csv` and `bench/churn.csv`. The generator uses only the Python standard library.
