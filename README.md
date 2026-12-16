@@ -1,7 +1,7 @@
 <h1 align="center"><img src="docs/assets/banner.svg" width="960" alt="Relgate"></h1>
 <p align="center">
   <strong>One authorization policy for Rust, Go, Java and Kotlin.</strong><br>
-  Combine relationships, resource attributes and request context in a local access check.
+  Combine roles (RBAC), attributes (ABAC) and relationships (ReBAC) in one local access check.
 </p>
 <p align="center">
   <a href="#quick-start">Quick start</a> ·
@@ -13,6 +13,25 @@
   <a href="service/README.md">Service</a> ·
   <a href="LICENSE">MIT license</a>
 </p>
+
+## Authorization models
+
+[RBAC, ABAC and ReBAC are required language capabilities](SPEC.md#required-authorization-models). Use each independently or combine them in the same rule.
+
+| Access model | Example from the [reference policy](examples/models.rg) |
+| --- | --- |
+| RBAC · Roles | Leads inherit reviewer permissions. A reviewer can approve a document where the role has approval rights. |
+| ABAC · Attributes | Export requires verified MFA and clearance at least as high as the document classification. |
+| ReBAC · Relationships | A document inherits viewers from its parent folder through nested group membership. |
+
+Publishing requires **all three**. The account must hold the writer role on the document, have viewer access and pass MFA. An explicit block overrides every permit.
+
+```text
+permit publish_combined publish doc when rel publisher and rel viewer and context.mfa == true
+forbid blocked * doc when rel blocked
+```
+
+See the [role assignments and relationships](examples/models.tuples). Run `make models` to check the [expected decisions](tests/models.txt) across Rust, Go and the JVM. Applications manage role assignment and session activation.
 
 ## Document access policy
 

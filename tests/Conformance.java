@@ -28,7 +28,8 @@ class Conformance {
     static String run(String[] w) {
         Engine e;
         try {
-            e = Engine.compile(w[0].replace(';','\n'), w[1].replace(';','\n'));
+            e = w[0].startsWith("json:") ? Engine.compileJson(w[0].substring(5))
+                : Engine.compile(w[0].replace(';','\n'), w[1].replace(';','\n'));
         } catch (IllegalArgumentException ex) {
             return "reject|||" + ex.getMessage();
         }
@@ -39,6 +40,8 @@ class Conformance {
             attrs.put(kv[0], kv[1]);
         }
         var d = e.check(q[0], q[1], q[2], attrs);
+        if (!d.equals(e.explain(q[0], q[1], q[2], attrs).decision()))
+            throw new AssertionError("Check and explanation disagree for " + w[2]);
         return String.join("|", d.allowed() ? "allow" : "deny",
             String.join(",", d.permits()), String.join(",", d.forbids()), Objects.toString(d.error(), ""));
     }

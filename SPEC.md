@@ -1,5 +1,33 @@
 # Relgate language v1
 
+## Required authorization models
+
+**Every conforming Relgate engine MUST support RBAC, ABAC and ReBAC independently and together in one typed policy.** A policy author MAY use any subset. An implementation MUST evaluate a combined rule in one snapshot with the same decision semantics as a single-model rule.
+
+| Model | Required capability | Current expression |
+| --- | --- | --- |
+| Role-based access control (RBAC) | Assign multiple roles to a principal, grant permissions to roles within a resource scope and inherit permissions through role membership. | A `role` entity has a `member` relation. Bind `role:reviewer#member` to a document’s `approver` relation and check `rel approver`. |
+| Attribute-based access control (ABAC) | Evaluate typed principal, resource and context attributes, including comparisons between fields. | `principal.clearance >= resource.classification and context.mfa == true` |
+| Relationship-based access control (ReBAC) | Resolve direct grants, nested usersets, computed relations and parent links. A cycle alone MUST grant nothing. | `derive doc viewer viewer from parent` followed by a `rel viewer` test |
+| Composition | Require role membership, a separate relationship and an attribute condition in the same rule. | `permit publish_combined publish doc when rel publisher and rel viewer and context.mfa == true` |
+
+### Decision invariants
+
+- A request MUST deny by default. Allow requires a matching permit, no matching forbid and no evaluation error. Forbid precedence applies across all models regardless of rule order. A failed condition in a conjunction cannot be satisfied by a different test in that conjunction.
+- Invalid declared attribute values and missing operands in scoped comparisons MUST deny. Separate permit rules are alternatives. Put mandatory checks together in a single conjunction or enforce a global restriction with a forbid.
+- On a newly published snapshot, removing a role membership MUST remove every grant that depended solely on that membership. Independent grants MUST survive. A reader holding an earlier snapshot retains that version’s decisions.
+- For equivalent inputs, Rust, Go and the JVM MUST agree on the decision, matching permit and forbid IDs and error. The explanation’s decision MUST equal the ordinary check. Text and typed JSON v2, prepared indexes and ordinary traversal MUST preserve these results. Existing v1 snapshots retain their defined subset.
+
+### Scope and trust boundaries
+
+Roles use ordinary entities and usersets. A senior role inherits a reviewer’s permissions when its member set is included in the reviewer role. A trusted scalar `principal.role` can model one active role. An attribute of that name does not create role memberships. The application controls assignment, session activation and separation of duties. Relgate provides no dedicated role administration or conflict constraint syntax.
+
+The host authenticates the principal, supplies trusted attributes and controls writes to roles, policies and relationship data. Isolate tenant graphs, including intermediate roles and groups. See [security guidance](SECURITY.md).
+
+### Compatibility checks
+
+Run `make models` with the [reference policy](examples/models.rg), [assignments](examples/models.tuples) and [expected decisions](tests/models.txt). The suite tests each model, removes one requirement at a time from a combined request, and exercises conflicting grants and blocks. Language and runtime changes MUST keep these capabilities and add shared regression cases for changed behavior.
+
 ## Line format
 
 The policy and tuple snapshot are separate UTF-8 texts. One statement occupies one LF-delimited line. Spaces, tabs and CR separate tokens. Blank lines and lines whose first token starts with `//` are ignored. No inline comments. Tokens are case sensitive. In the grammar, brackets indicate optional parts and braces indicate repetition.
@@ -85,6 +113,8 @@ Report all matching permit and forbid IDs in source order within each list. Allo
 ## Conformance format
 
 Each non-comment line in tests/cases.txt contains eight pipe-separated columns. They hold policy, tuples, request, attributes, outcome, permit IDs, forbid IDs and error. Semicolons encode newlines in the first two columns. Requests use principal, action and resource order. Attributes use space-separated key=value pairs. ID lists use commas. The outcome is allow, deny or reject (compile failure).
+
+The generated model suite also accepts a first column prefixed with `json:` containing a compact v2 snapshot. The tuple column is then empty because the snapshot carries the tuples. The remaining columns have the same meaning.
 
 ## Typed JSON v2
 

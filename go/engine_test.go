@@ -3,7 +3,6 @@ package relgate
 import (
 	"os"
 	"reflect"
-
 	"strings"
 	"testing"
 )
@@ -22,7 +21,13 @@ func TestConformance(t *testing.T) {
 			continue
 		}
 		w := strings.Split(strings.TrimSuffix(line, "\r"), "|")
-		e, err := Compile(strings.ReplaceAll(w[0], ";", "\n"), strings.ReplaceAll(w[1], ";", "\n"))
+		var e *Engine
+		var err error
+		if doc, ok := strings.CutPrefix(w[0], "json:"); ok {
+			e, err = CompileJSON(doc)
+		} else {
+			e, err = Compile(strings.ReplaceAll(w[0], ";", "\n"), strings.ReplaceAll(w[1], ";", "\n"))
+		}
 		var got string
 		if err != nil {
 			got = "reject|||" + err.Error()
@@ -34,6 +39,9 @@ func TestConformance(t *testing.T) {
 				attrs[k] = v
 			}
 			d := e.Check(q[0], q[1], q[2], attrs)
+			if !reflect.DeepEqual(d, e.Explain(q[0], q[1], q[2], attrs).Decision) {
+				t.Fatalf("line %d: check and explanation disagree", i+1)
+			}
 			result := "deny"
 			if d.Allowed {
 				result = "allow"

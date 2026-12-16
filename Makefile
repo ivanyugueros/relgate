@@ -1,5 +1,10 @@
 .PHONY: test rust go jvm kotlin
-test: rust go jvm kotlin cli
+test: rust go jvm kotlin cli models
+
+.PHONY: models
+models: cli
+	python3 tests/models.py
+	RELGATE_CASES="$(CURDIR)/build/models.txt" $(MAKE) rust go jvm
 
 rust:
 	cd rust && cargo test
