@@ -35,7 +35,7 @@ func migration() {
 	checker := graph.NewLocalChecker(graph.WithMaxResolutionDepth(100))
 	defer checker.Close()
 
-	for _, user := range []string{"user:alice", "user:bob", "user:eve", "user:outsider"} {
+	for _, user := range []string{"user:1042", "user:2087", "user:3091", "user:outsider"} {
 		for _, action := range []string{"read", "viewer", "editor"} {
 			for _, doc := range []string{"doc:one", "doc:two", "doc:three"} {
 				resp, err := checker.ResolveCheck(ctx, &graph.ResolveCheckRequest{StoreID: store, TupleKey: tuple.NewTupleKey(doc, action, user), RequestMetadata: graph.NewCheckRequestMetadata()})

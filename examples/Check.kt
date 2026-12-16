@@ -16,7 +16,7 @@ fun main() {
         return decision
     }
 
-    check(read("user:alice").allowed())
-    val bob = read("user:bob")
-    check(!bob.allowed() && bob.forbids() == listOf("blocked") && bob.permits() == listOf("read_docs"))
+    check(read("user:1042").allowed())
+    val blocked = read("user:2087")
+    check(!blocked.allowed() && blocked.forbids() == listOf("blocked") && blocked.permits() == listOf("read_docs"))
 }

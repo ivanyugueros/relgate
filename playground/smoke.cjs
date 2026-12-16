@@ -17,7 +17,7 @@ globalThis.document = {
 for (const [, src] of html.matchAll(/<script>([^]*?)<\/script>/g)) vm.runInThisContext(src);
 setTimeout(() => {
     assert.equal(elements.status.textContent, 'Allow');
-    preset('bob');
+    preset('blocked');
     assert.equal(elements.status.textContent, 'Deny');
     preset('expired');
     assert.equal(elements.status.textContent, 'Deny');

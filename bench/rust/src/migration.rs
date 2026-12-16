@@ -7,7 +7,7 @@ pub fn run() {
         .unwrap();
     let auth = Authorizer::new();
     let entities = Entities::empty();
-    for user in ["alice", "bob", "eve"] {
+    for user in ["1042", "2087", "3091"] {
         for action in ["read", "write", "delete"] {
             for (kind, id) in [("Doc", "one"), ("Doc", "two"), ("Folder", "one")] {
                 let request = Request::new(

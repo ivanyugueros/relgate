@@ -4,7 +4,7 @@ These local runs use Linux x86-64 on a shared AMD EPYC 9V74 VM with a four-CPU q
 
 ## Comparison with Cedar and OpenFGA
 
-One caller alternates Alice (allowed) and Bob (denied) reading the same document. Alice receives access [directly](direct.json), via [one group](group.json), or via a [chain of 50 groups](deep.json). The table shows medians of nine batch means in **microseconds per check**. These means do not yield individual request percentiles.
+One caller alternates allowed and denied read requests for the same document. The authorized account receives access [directly](direct.json), via [one group](group.json), or via a [chain of 50 groups](deep.json). The table shows medians of nine batch means in **microseconds per check**. These means do not yield individual request percentiles.
 
 | Engine | Direct | One group | 50 groups |
 | --- | ---: | ---: | ---: |
@@ -29,7 +29,7 @@ Direct and one-group batches have 20,000 calls each. Deep batches use 500. Rust 
 
 Run `make churn` on Linux. [Raw measurements](churn.csv) include compile time, peak process RSS in KiB, throughput and individual operation latency in ns. Each configuration runs once in a fresh process with 100,000 rules and one million tuples. Deep uses the 50-group path. Wide replaces 10,000 unrelated tuples with direct subjects ahead of that path. Prepared mode indexes the document viewer relation with a 100,000-unit cap.
 
-Each process alternates 500 revocations and 500 restorations of Alice's innermost membership. A fresh snapshot must return the expected decision after every update. The update timer excludes verification while cycles/s includes it. A separate phase measures 20,000 alternating allow and deny checks. No warmup is discarded here. JVM compilation, GC, hash distribution and scheduler noise can affect these single runs.
+Each process alternates 500 revocations and 500 restorations of the account’s membership in the innermost group. A fresh snapshot must return the expected decision after every update. The update timer excludes verification while cycles/s includes it. A separate phase measures 20,000 alternating allow and deny checks. No warmup is discarded here. JVM compilation, GC, hash distribution and scheduler noise can affect these single runs.
 
 | Graph and runtime | Median check µs, walk | Prepared | Median update µs, walk | Prepared |
 | --- | ---: | ---: | ---: | ---: |

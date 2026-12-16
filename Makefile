@@ -51,7 +51,7 @@ cli:
 	cd go && go build -o ../build/bin/relgate ./cmd/relgate
 	build/bin/relgate test -policy examples/typed.rg -tuples examples/docs.tuples examples/typed.tests
 	build/bin/relgate fmt -policy examples/typed.rg | diff - examples/typed.rg
-	build/bin/relgate explain -json examples/docs.json user:alice read doc:plan context.mfa=true principal.tenant=x resource.tenant=x
+	build/bin/relgate explain -json examples/docs.json user:1042 read doc:plan context.mfa=true principal.tenant=x resource.tenant=x
 
 .PHONY: properties service
 properties:

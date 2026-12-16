@@ -12,13 +12,13 @@
   <a href="LICENSE">MIT license</a>
 </p>
 
-## Who can read the plan?
+## Document access policy
 
-Alice and Bob both passed MFA and belong to the document’s tenant. Alice can view the plan through her group and its access to the parent folder. Bob can edit the plan, but an explicit block overrides his permit.
+A document inherits viewer access from its parent folder. Editors can also read the document. Both paths require a matching tenant and verified MFA. **An explicit block overrides either grant.**
 
-![Alice inherits access to Plan through Staff and Work. Bob is an editor, but the block denies access.](docs/assets/decision.svg)
+![Account 1042 inherits read access through the staff group and the work folder. Account 2087 has an editor grant and an explicit block, so Relgate denies access.](docs/assets/decision.svg)
 
-The [policy](examples/docs.rg) describes how access flows. The [tuples](examples/docs.tuples) record who belongs to each group and which resources they can access.
+The [policy](examples/docs.rg) defines the rules. [Relationship tuples](examples/docs.tuples) assign group memberships, folder permissions and document grants.
 
 ```text
 derive doc viewer editor
@@ -29,21 +29,21 @@ forbid blocked * doc when rel blocked
 
 ## Quick start
 
-From the repository root, use Go 1.20+ and Make to build the CLI and check Alice’s request against the [JSON snapshot](examples/docs.json).
+From the repository root, use Go 1.20+ and Make to build the CLI and evaluate a read request against the [JSON snapshot](examples/docs.json).
 
 ```sh
 make cli
 build/bin/relgate check -json examples/docs.json \
-  user:alice read doc:plan \
+  user:1042 read doc:plan \
   principal.tenant=x resource.tenant=x context.mfa=true
 ```
 
-Replace `user:alice` with `user:bob` to see why the final decision matters.
+Run the same check with `user:2087` to verify that the block takes precedence over the editor grant.
 
 | Principal | Matched permits | Matched forbids | Decision | Exit code |
 | --- | --- | --- | --- | ---: |
-| `user:alice` | `read_docs` | None | **Allow** | 0 |
-| `user:bob` | `read_docs` | `blocked` | **Deny** | 1 |
+| `user:1042` | `read_docs` | None | **Allow** | 0 |
+| `user:2087` | `read_docs` | `blocked` | **Deny** | 1 |
 
 > [!IMPORTANT]
 > Enforce the final allowed flag. A permit can match a denied request. Supply attributes from trusted sources in your application and deny access on errors (CLI exit code 2).
@@ -54,11 +54,11 @@ Replace `user:alice` with `user:bob` to see why the final decision matters.
 The tuple file lists the subject, relation and object for each grant.
 
 ```text
-user:alice member group:staff
+user:1042 member group:staff
 group:staff#member viewer folder:work
 folder:work parent doc:plan
-user:bob editor doc:plan
-user:bob blocked doc:plan
+user:2087 editor doc:plan
+user:2087 blocked doc:plan
 ```
 
 </details>
@@ -72,7 +72,7 @@ The [typed example](examples/typed.rg) declares allowed relations and attribute 
 build/bin/relgate validate -policy examples/typed.rg -tuples examples/docs.tuples
 build/bin/relgate test -policy examples/typed.rg -tuples examples/docs.tuples examples/typed.tests
 build/bin/relgate explain -policy examples/typed.rg -tuples examples/docs.tuples \
-  user:alice read doc:plan principal.tenant=x resource.tenant=x \
+  user:1042 read doc:plan principal.tenant=x resource.tenant=x \
   context.mfa=true context.now=10 resource.expires=20
 build/bin/relgate fmt -policy examples/typed.rg
 ```
@@ -89,7 +89,7 @@ Run `make playground` with Go 1.24+ and Python 3, then open `build/playground.ht
 <details>
 <summary><strong>Build and test all three engines</strong></summary>
 
-Run `make test` with Make, curl, sha256sum, Rust 1.85+ and Cargo, Go 1.20+, a JDK 17+ and Kotlin/JVM on your PATH. Individual targets are `make rust`, `make go`, `make jvm` and `make kotlin`. The JVM targets build `build/relgate.jar`. The first build downloads dependencies. The [Kotlin example](examples/Check.kt) verifies that both formats return identical decisions for Alice and Bob.
+Run `make test` with Make, curl, sha256sum, Rust 1.85+ and Cargo, Go 1.20+, a JDK 17+ and Kotlin/JVM on your PATH. Individual targets are `make rust`, `make go`, `make jvm` and `make kotlin`. The JVM targets build `build/relgate.jar`. The first build downloads dependencies. The [Kotlin example](examples/Check.kt) verifies that text and JSON policies return identical decisions for the inherited grant and the blocked editor.
 
 </details>
 
@@ -109,7 +109,7 @@ let attrs = std::collections::HashMap::from([
     ("resource.tenant".into(), "acme".into()),
     ("context.mfa".into(), "true".into()),
 ]);
-let decision = engine.check("user:alice", "read", "doc:plan", &attrs);
+let decision = engine.check("user:1042", "read", "doc:plan", &attrs);
 assert!(decision.allowed);
 ```
 
@@ -123,7 +123,7 @@ For local use, add `require github.com/ivanyugueros/relgate/go v0.0.0` and `repl
 ```go
 engine, err := relgate.Compile(policy, tuples)
 if err != nil { return false, err }
-decision := engine.Check("user:alice", "read", "doc:plan", map[string]string{
+decision := engine.Check("user:1042", "read", "doc:plan", map[string]string{
     "principal.tenant": "acme", "resource.tenant": "acme", "context.mfa": "true",
 })
 return decision.Allowed, nil
@@ -138,7 +138,7 @@ Put both `build/relgate.jar` and `build/jackson-core-2.20.1.jar` on the classpat
 
 ```java
 var engine = relgate.Engine.compile(policy, tuples);
-var decision = engine.check("user:alice", "read", "doc:plan", java.util.Map.of(
+var decision = engine.check("user:1042", "read", "doc:plan", java.util.Map.of(
     "principal.tenant", "acme", "resource.tenant", "acme", "context.mfa", "true"));
 return decision.allowed();
 ```
@@ -209,7 +209,7 @@ With 10,000 direct viewers and a nested group, the Rust median check fell from 9
 | --- | --- |
 | OpenFGA tuple with user `group:staff#member`, relation `viewer`, object `folder:work` | `{"user":"group:staff#member","relation":"viewer","object":"folder:work"}` |
 | OpenFGA computed userset or tuple-to-userset | A derivation with a target on the same object or a `from` link to another object |
-| Cedar principal, action and resource | The importer maps `User::"alice"`, `Action::"read"`, `Doc::"plan"` to `User:alice`, `read`, `Doc:plan` |
+| Cedar principal, action and resource | The importer maps `User::"1042"`, `Action::"read"`, `Doc::"plan"` to `User:1042`, `read`, `Doc:plan` |
 | Cedar permit and forbid | Matching forbids override permits. Rewrite conditions manually. |
 
 Run `make cli` and try the [migration fixtures](examples/migration).
@@ -218,7 +218,7 @@ Run `make cli` and try the [migration fixtures](examples/migration).
 build/bin/relgate import-cedar examples/migration/docs.cedar >build/cedar.rg
 build/bin/relgate import-model examples/migration/docs.fga user doc >build/model.rg
 build/bin/relgate import-openfga examples/migration/grants.json >build/grants.tuples
-build/bin/relgate check -policy build/model.rg -tuples build/grants.tuples user:alice read doc:one
+build/bin/relgate check -policy build/model.rg -tuples build/grants.tuples user:1042 read doc:one
 ```
 
 - Cedar accepts unconditional permits and forbids with bare or equality scopes and `resource is Type`. Use simple identifiers and the `Action` type. Conditions, templates and hierarchy expressions are unsupported.
