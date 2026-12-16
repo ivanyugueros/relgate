@@ -40,39 +40,78 @@ func request(engine *relgate.Engine, args []string) (relgate.Explanation, error)
 	return engine.Explain(args[0], args[1], args[2], attrs), nil
 }
 
+func translate(args []string) (string, error) {
+	if len(args) < 2 {
+		return "", fmt.Errorf("expected import command and file")
+	}
+	in, err := load(args[1])
+	if err != nil {
+		return "", err
+	}
+	switch args[0] {
+	case "import-model":
+		if len(args) != 4 {
+			return "", fmt.Errorf("expected model, principal and resource types")
+		}
+		return relgate.ImportModel(in, args[2], args[3])
+	case "import-openfga":
+		if len(args) != 2 {
+			return "", fmt.Errorf("expected one file")
+		}
+		return relgate.ImportTuples(in)
+	case "import-cedar":
+		if len(args) == 2 {
+			return relgate.ImportCedar(in)
+		}
+		f := flag.NewFlagSet("import-cedar", flag.ContinueOnError)
+		schema := f.String("schema", "", "projection schema")
+		parents := f.String("parents", "", "parent edges")
+		var c relgate.CedarProjection
+		f.StringVar(&c.Principal, "principal", "", "principal slot")
+		f.StringVar(&c.Resource, "resource", "", "resource slot")
+		if err := f.Parse(args[2:]); err != nil {
+			return "", err
+		}
+		if f.NArg() != 0 || *schema == "" {
+			return "", fmt.Errorf("expected -schema FILE")
+		}
+		c.Schema, err = load(*schema)
+		if err != nil {
+			return "", err
+		}
+		c.Parents, err = load(*parents)
+		if err != nil {
+			return "", err
+		}
+		return relgate.ImportCedarTyped(in, c)
+	}
+	return "", fmt.Errorf("unknown converter")
+}
+
 func run(args []string) (int, error) {
 	if len(args) == 0 {
 		return 2, fmt.Errorf("usage: relgate validate|check|explain|test|fmt|to-json|to-policy|to-tuples -policy FILE [-tuples FILE] [-json FILE] [args] or relgate import-cedar|import-openfga FILE or relgate import-model FILE PRINCIPAL_TYPE RESOURCE_TYPE")
 	}
 	cmd := args[0]
-	if cmd == "import-model" {
-		if len(args) != 4 {
-			return 2, fmt.Errorf("expected model file, principal type and resource type")
+	if cmd == "compatibility" || strings.HasPrefix(cmd, "import-") {
+		report := cmd == "compatibility"
+		if report {
+			args = args[1:]
 		}
-		in, err := load(args[1])
-		if err != nil {
-			return 2, err
+		out, err := translate(args)
+		if report {
+			diagnostic := ""
+			if err != nil {
+				diagnostic = err.Error()
+			}
+			if x := json.NewEncoder(os.Stdout).Encode(map[string]any{"supported": err == nil, "diagnostic": diagnostic}); x != nil {
+				return 2, x
+			}
+			if err != nil {
+				return 2, nil
+			}
+			return 0, nil
 		}
-		out, err := relgate.ImportModel(in, args[2], args[3])
-		if err != nil {
-			return 2, err
-		}
-		fmt.Print(out)
-		return 0, nil
-	}
-	if cmd == "import-cedar" || cmd == "import-openfga" {
-		if len(args) != 2 {
-			return 2, fmt.Errorf("expected one file")
-		}
-		in, err := load(args[1])
-		if err != nil {
-			return 2, err
-		}
-		convert := relgate.ImportTuples
-		if cmd == "import-cedar" {
-			convert = relgate.ImportCedar
-		}
-		out, err := convert(in)
 		if err != nil {
 			return 2, err
 		}
@@ -171,7 +210,7 @@ func run(args []string) (int, error) {
 		if !d.Allowed {
 			return 1, nil
 		}
-	case "test":
+	case "test", "compare":
 		if f.NArg() != 1 {
 			return 2, fmt.Errorf("expected cases file")
 		}
@@ -181,6 +220,10 @@ func run(args []string) (int, error) {
 		}
 		count := 0
 		for i, line := range strings.Split(cases, "\n") {
+			if cmd == "compare" && strings.Contains(line, "|") {
+				req, result, _ := strings.Cut(line, "|")
+				line = result + " " + req
+			}
 			w := strings.Fields(line)
 			if len(w) == 0 || strings.HasPrefix(w[0], "//") {
 				continue

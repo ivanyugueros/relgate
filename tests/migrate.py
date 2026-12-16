@@ -12,9 +12,13 @@ def translate(*args):
 
 
 cases = []
-for name, count in [("cedar", 27), ("openfga", 36)]:
+for name, count in [("cedar", 27), ("scoped", 32), ("openfga", 36)]:
     if name == "cedar":
         policy = translate("import-cedar", fixtures / "docs.cedar")
+        tuples = ""
+    elif name == "scoped":
+        policy = translate("import-cedar", fixtures / "scoped.cedar", "-schema", fixtures / "scoped.schema",
+                           "-parents", fixtures / "parents.tuples", "-principal", "User:2087", "-resource", "Doc:one")
         tuples = ""
     else:
         policy = translate("import-model", fixtures / "docs.fga", "user", "doc")
@@ -35,7 +39,7 @@ for name, count in [("cedar", 27), ("openfga", 36)]:
         decision = json.loads(check.stdout)
         assert not decision["Error"] and decision["Allowed"] == (expected == "allow"), (line, decision)
         cases.append("|".join([
-            policy.replace("\n", ";"), tuples.replace("\n", ";"), request, "", expected,
+            policy.replace("\n", ";"), tuples.replace("\n", ";"), " ".join(request.split()[:3]), " ".join(request.split()[3:]), expected,
             ",".join(decision["Permits"] or []), ",".join(decision["Forbids"] or []), "",
         ]))
 Path("build/migration.txt").write_text("\n".join(cases) + "\n")

@@ -232,13 +232,28 @@ build/bin/relgate import-openfga examples/migration/grants.json >build/grants.tu
 build/bin/relgate check -policy build/model.rg -tuples build/grants.tuples user:1042 read doc:one
 ```
 
-- Cedar accepts unconditional permits and forbids with bare or equality scopes and `resource is Type`. Use simple identifiers and the `Action` type. Conditions, templates and hierarchy expressions are unsupported.
+- The basic Cedar importer accepts unconditional permits and forbids with bare or equality scopes and `resource is Type`. Use simple identifiers and the `Action` type. Conditions, templates and hierarchy expressions are unsupported.
 - For a validated OpenFGA schema 1.1 model, select one principal and resource type. Each resource relation becomes an action. The line-oriented subset covers direct subjects, usersets, unions, relation references and `from`. Computed-only relations reject direct grants. Intersections, exclusions, wildcards and conditions are unsupported. Import unconditional data from a `tuple_keys` envelope separately.
 
-Run `make migration` to check the pinned upstream implementations against 63 recorded decisions and replay them across all three engines. CI runs `make migration-replay` using the recorded answers. These fixtures cover a subset. Validate your own source policies and compare decisions before switching systems.
+Run `make migration` to check the pinned upstream implementations against 95 recorded decisions and replay them across all three engines. CI runs `make migration-replay` using the recorded answers. These fixtures cover a subset. Validate your own source policies and compare decisions before switching systems.
 
 ## Service and project status
 
 [Design system](design/README.md) covers the logo, typography, diagrams and accessible themes. [Service setup](service/README.md) covers REST, gRPC, PostgreSQL, telemetry and Helm. See [security guidance](SECURITY.md), [contributing](CONTRIBUTING.md) and [release status](ROADMAP.md). This is a development build. An independent security review and public registry releases remain outstanding.
 
 [Continuous delivery](deploy/README.md) publishes the verified service image to `ghcr.io/ivanyugueros/relgate:main` after merges. Kubernetes rollout is opt-in.
+
+### Validate a Cedar projection
+
+Use a typed projection for one principal type, resource type and declared action set. The schema file accepts only `schema` and `field` lines. Supply complete, trusted, correctly typed attributes for every scoped comparison. Missing data denies the check and can differ from Cedar's handling of evaluation errors.
+
+```sh
+cd examples/migration
+../../build/bin/relgate import-cedar scoped.cedar -schema scoped.schema -parents parents.tuples -principal User:2087 -resource Doc:one >../../build/scoped.rg
+../../build/bin/relgate compare -policy ../../build/scoped.rg ../../tests/scoped.expected
+cd ../..
+```
+
+The importer accepts validated Cedar with equality, matching type scopes, transitive entity membership and explicitly bound equality slots. One binding per slot applies to the whole input. Parent rows use `child parent ancestor`. Membership is expanded into a fixed list at import time. Reimport after hierarchy changes. Empty projections are rejected. A single `when` clause accepts flat comparisons joined by AND and OR. A single `unless` accepts a conjunction. Nested expressions and functions are unsupported.
+
+Prefix an import with `compatibility` for a JSON report. Unsupported input returns exit code 2 with no translated policy. Compare captured upstream decisions using `compare` with one `principal action resource [attributes]|allow` or `|deny` per line.

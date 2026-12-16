@@ -94,6 +94,8 @@ migration: cli
 	cd bench/go && go build -mod=readonly -o ../../build/bench-go .
 	RELGATE_MIGRATION=1 bench/rust/target/release/relgate-bench >build/cedar.expected
 	RELGATE_MIGRATION=1 build/bench-go >build/openfga.expected
+	RELGATE_SCOPED=1 bench/rust/target/release/relgate-bench >build/scoped.expected
+	diff -u tests/scoped.expected build/scoped.expected
 	diff -u tests/cedar.expected build/cedar.expected
 	diff -u tests/openfga.expected build/openfga.expected
 	$(MAKE) migration-replay

@@ -20,6 +20,9 @@ fn measure(name: &str, case: &str, mut check: impl FnMut(usize) -> bool) {
     }
 }
 fn main() {
+    if std::env::var_os("RELGATE_SCOPED").is_some() {
+        return migration::scoped();
+    }
     if std::env::var_os("RELGATE_MIGRATION").is_some() {
         return migration::run();
     }
