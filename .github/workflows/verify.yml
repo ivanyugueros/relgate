@@ -47,6 +47,7 @@ jobs:
           fi
       - run: make test properties migration-replay service playground
       - run: node playground/smoke.cjs
+      - run: python3 bench/charts.py && git diff --exit-code -- docs/assets
       - run: cd rust && cargo fmt --check && cargo package --locked
       - run: cd go && go vet ./... && go test -race ./...
       - run: cd service && go vet ./... && go test -race ./...

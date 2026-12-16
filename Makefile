@@ -80,13 +80,20 @@ playground:
 	cd go && GOOS=js GOARCH=wasm go build -trimpath -ldflags="-s -w" -o ../build/relgate.wasm ./cmd/playground
 	python3 playground/package.py "$$(go env GOROOT)"
 
-.PHONY: churn
-churn: build/relgate.jar
+.PHONY: churn churn-tools invalidation
+churn-tools: build/relgate.jar
 	cd bench/rust && cargo build --release --locked
 	cd bench/go && go build -mod=readonly -o ../../build/bench-go .
 	javac --release 17 -cp $< -d build/test bench/Churn.java
+
+churn: churn-tools
 	python3 bench/scale.py --fixtures-only
-	python3 bench/churn.py $<:$(JACKSON):build/test
+	python3 bench/churn.py build/relgate.jar:$(JACKSON):build/test
+
+invalidation: churn-tools
+	test -n "$(BASELINE)"
+	python3 bench/scale.py --fixtures-only
+	python3 bench/invalidation.py "$(BASELINE)" >build/invalidation.csv
 
 .PHONY: migration migration-replay
 .PHONY: fga
