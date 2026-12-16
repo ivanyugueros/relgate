@@ -17,10 +17,38 @@ def label(x, y, value, size=16, color=INK, anchor="start", weight=400):
             f'font-weight="{weight}" fill="{color}">{value}</text>')
 
 
-def chart(name, title, subtitle, headings, rows, ticks, width):
-    """Draw one marker per observation with a shared log axis across all columns."""
-    height = 147 + len(rows) * 40
-    col = 690 // len(headings)
+RUNTIMES = ("Rust", "Go", "JVM")
+STYLES = {
+    "Prepared": ("#c39600", "", YELLOW),
+    "On demand": (INK, "", INK),
+    "Cedar": ("#535353", "9 5", "#fff"),
+    "OpenFGA": ("#737373", "3 5", "#fff"),
+    "Check": ("#c39600", "", YELLOW),
+    "Update": (INK, "", INK),
+}
+
+
+def line(series, points):
+    stroke, dash, _ = STYLES[series]
+    coords = " ".join(f"{x},{y:.2f}" for x, y in points)
+    pattern = f' stroke-dasharray="{dash}"' if dash else ""
+    return (f'<polyline points="{coords}" fill="none" stroke="{stroke}" '
+            f'stroke-width="3" stroke-linejoin="round"{pattern}/>')
+
+
+def marker(series, x, y):
+    _, dash, fill = STYLES[series]
+    if dash:
+        return (f'<rect x="{x-4}" y="{y-4:.2f}" width="8" height="8" '
+                f'fill="{fill}" stroke="{INK}" stroke-width="1.6"/>')
+    return (f'<circle cx="{x}" cy="{y:.2f}" r="5" fill="{fill}" '
+            f'stroke="{INK}" stroke-width="1.5"/>')
+
+
+def chart(name, title, subtitle, headings, panels, decades):
+    """Use a shared vertical log scale and equally spaced categorical scenarios."""
+    series = list(panels[0])
+    height = 406 + 26 * len(series)
     svg = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="880" height="{height}" '
         f'viewBox="0 0 880 {height}" role="img" aria-labelledby="title desc">',
@@ -39,37 +67,37 @@ def chart(name, title, subtitle, headings, rows, ticks, width):
         label(854, 36, "Lower is faster", 15, INK, "end", 700),
         label(854, 64, "µs · log scale", 15, MUTED, "end"),
     ]
-    for i, (engine, mode, values) in enumerate(rows):
-        y = 150 + 40 * i
-        if mode == "prepared":
-            svg.append(f'<rect x="12" y="{y-19}" width="856" height="38" fill="#fff8c9"/>')
-            svg.append(f'<rect x="12" y="{y-19}" width="6" height="38" fill="{YELLOW}"/>')
-        elif i % 2 == 0:
-            svg.append(f'<rect x="12" y="{y-19}" width="856" height="38" fill="#f4f4f2"/>')
-        svg.append(label(24, y+5, engine, 16, INK, weight=700))
+    for k in range(decades + 1):
+        tick = 10 ** (k - 1)
+        y = 344 - 220 * k / decades
+        svg.append(label(90, y+5, f"{tick:,}", 14, MUTED, "end"))
+        svg.append(f'<path d="M100 {y}H855" stroke="#deded9"/>')
 
-    for j, heading in enumerate(headings):
-        x = 186 + j * col
-        svg.append(label(x, 99, heading, 17, weight=700))
-        for k, tick in enumerate(ticks):
-            pos = x + k * width // (len(ticks)-1)
-            svg.append(label(pos, 122, f"{tick // 1000}k" if tick >= 1000 else tick, 12, MUTED, "middle"))
-            svg.append(f'<path d="M{pos} 130V{height-18}" stroke="#cecec8"/>')
-        for i, (_, mode, values) in enumerate(rows):
-            value = values[j]
-            if not ticks[0] <= value <= ticks[-1]:
-                raise ValueError(f"{value} outside chart scale")
-            offset = width * log10(float(value) / ticks[0]) / (len(ticks)-1)
-            y = 150 + 40 * i
-            pos = x + offset
-            if mode == "external":
-                svg.append(f'<rect x="{pos-5:.2f}" y="{y-5}" width="10" height="10" '
-                           f'fill="white" stroke="{INK}" stroke-width="2"/>')
-            else:
-                fill = YELLOW if mode == "prepared" else INK
-                svg.append(f'<circle cx="{pos:.2f}" cy="{y}" r="6" fill="{fill}" '
-                           f'stroke="{INK}" stroke-width="2"/>')
-            svg.append(label(x+col-23, y+5, f"{value:.3f}", 16, INK, "end"))
+    for i, key in enumerate(series):
+        y = 408 + 26 * i
+        svg.append(line(key, [(10, y), (36, y)]))
+        svg.append(marker(key, 23, y))
+        svg.append(label(43, y+5, key, 13, weight=700))
+
+    for j, (runtime, panel) in enumerate(zip(RUNTIMES, panels)):
+        center = 245 + j * 246
+        xs = [center-76 + 152*i//(len(headings)-1) for i in range(len(headings))]
+        svg.append(label(center, 105, runtime, 18, anchor="middle", weight=700))
+        if j:
+            svg.append(f'<path d="M{center-123} 89V{height-10}" stroke="#deded9"/>')
+        for x, heading in zip(xs, headings):
+            svg.append(label(x, 372, heading, 13, anchor="middle", weight=700))
+        for i, (key, values) in enumerate(panel.items()):
+            points = []
+            for x, value in zip(xs, values):
+                y = 344 - 220 * (log10(value) + 1) / decades
+                if not 124 <= y <= 344:
+                    raise ValueError(f"{value} outside chart scale")
+                points.append((x, y))
+                svg.append(label(x, 413+26*i, f"{value:.3f}", 13, anchor="middle"))
+            svg.append(line(key, points))
+            svg.extend(marker(key, x, y) for x, y in points)
+    svg.append('<path d="M14 386H856" stroke="#bbb"/>')
     svg.append('</g>\n</svg>')
     (ASSETS / f"{name}.svg").write_text("\n".join(svg)+"\n", encoding="utf-8")
 
@@ -79,31 +107,35 @@ def comparison():
     with (HERE / "results.csv").open() as f:
         for row in csv.DictReader(f):
             batches[row["engine"], row["scenario"]].append(Decimal(row["ns_per_check"]) / 1000)
-    rows = []
-    for engine in ("Relgate Rust", "Relgate Go", "Relgate JVM", "Prepared Rust",
-                   "Prepared Go", "Prepared JVM", "Cedar", "OpenFGA"):
+    def times(engine):
         values = []
         for case in ("direct", "group", "deep"):
             samples = batches[engine, case]
             if len(samples) != 9:
                 raise ValueError(f"Expected nine batches for {engine} {case}")
             values.append(median(samples))
-        rows.append((engine, {"Relgate": "walk", "Prepared": "prepared"}.get(engine.split()[0], "external"), values))
+        return values
+
+    panels = [{
+        "On demand": times(f"Relgate {runtime}"),
+        "Prepared": times(f"Prepared {runtime}"),
+        "Cedar": times("Cedar"),
+        "OpenFGA": times("OpenFGA"),
+    } for runtime in RUNTIMES]
     chart("checks", "Authorization checks", "Median of nine batch means per check",
-          ["Direct", "One group", "50 groups"], rows, [0.1, 1, 10, 100, 1000], 124)
+          ["Direct", "1 group", "50 groups"], panels, 4)
 
 
 def updates():
     with (HERE / "churn.csv").open() as f:
         data = {(r["engine"], r["mode"], r["operation"]): Decimal(r["p50_ns"]) / 1000
                 for r in csv.DictReader(f) if r["shape"] == "wide"}
-    rows = []
-    for runtime in ("Rust", "Go", "JVM"):
-        for mode, prefix in [("walk", "Relgate"), ("prepared", "Prepared")]:
-            values = [data[runtime, mode, op] for op in ("check", "update")]
-            rows.append((f"{prefix} {runtime}", mode, values))
+    panels = [{
+        op.title(): [data[runtime, mode, op] for mode in ("walk", "prepared")]
+        for op in ("check", "update")
+    } for runtime in RUNTIMES]
     chart("updates", "Reads and writes on a wide graph", "1 million tuples · 10,000 direct viewers",
-          ["Median check", "Median update"], rows, [0.1, 1, 10, 100, 1000, 10000], 218)
+          ["On demand", "Prepared"], panels, 5)
 
 
 if __name__ == "__main__":
