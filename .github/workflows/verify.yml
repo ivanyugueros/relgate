@@ -50,7 +50,12 @@ jobs:
       - run: cd rust && cargo fmt --check && cargo package --locked
       - run: cd go && go vet ./... && go test -race ./...
       - run: cd service && go vet ./... && go test -race ./...
-      - run: mvn -B -f jvm/pom.xml package
+      - name: Package JVM artifacts
+        run: |
+          if ! mvn -B -f jvm/pom.xml package; then
+            echo '<settings><mirrors><mirror><id>central-google</id><mirrorOf>central</mirrorOf><url>https://maven-central.storage-download.googleapis.com/maven2</url></mirror></mirrors></settings>' > build/mirror.xml
+            mvn -B -U -s build/mirror.xml -f jvm/pom.xml package
+          fi
       - run: helm lint deploy/chart && helm template ci deploy/chart >build/rendered.yaml
       - run: make image
       - name: Scan Go service dependencies

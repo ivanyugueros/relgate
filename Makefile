@@ -10,7 +10,8 @@ go:
 JACKSON := build/jackson-core-2.20.1.jar
 $(JACKSON):
 	mkdir -p build
-	curl -fsSL https://repo.maven.apache.org/maven2/com/fasterxml/jackson/core/jackson-core/2.20.1/jackson-core-2.20.1.jar -o $@.tmp
+	curl -fsSL https://repo.maven.apache.org/maven2/com/fasterxml/jackson/core/jackson-core/2.20.1/jackson-core-2.20.1.jar -o $@.tmp || \
+	  curl -fsSL https://maven-central.storage-download.googleapis.com/maven2/com/fasterxml/jackson/core/jackson-core/2.20.1/jackson-core-2.20.1.jar -o $@.tmp
 	echo "ffab4d957daa2796cf24cb66d0b78a7090f1bcbe17c3a4578f09affaaf137089  $@.tmp" | sha256sum -c -
 	mv $@.tmp $@
 
