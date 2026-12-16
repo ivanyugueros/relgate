@@ -20,3 +20,8 @@
 {"version":"1","derivations":[],"rules":[{"id":"a","action":"read","effect":"permit","resource":"doc","when":[{"relation":""}]}],"tuples":[]}
 {"version":"1","derivations":[],"rules":[{"id":"a","action":"read","effect":"permit","resource":"doc","when":[["viewer"]]}],"tuples":[]}
 {"version":"1","derivations":[],"rules":[{"id":"a","action":"read","effect":"permit","resource":"doc","when":[{"left":"context.mfa","op":"=","right":"true"}]}],"tuples":[]}
+{"version":"2","declarations":[],"derivations":[],"rules":[],"tuples":[]}
+{"version":"2","declarations":[{"kind":"schema","principal":"user","resource":"doc","actions":"read,"}],"derivations":[],"rules":[],"tuples":[]}
+{"version":"2","declarations":[{"kind":"schema","principal":"user","resource":"doc","actions":"read"}],"derivations":[],"rules":[{"effect":"permit","id":"p","action":"read","resource":"doc","when":[{"join":"or"}]}],"tuples":[]}
+{"version":"2","declarations":[{"kind":"schema","principal":"user","resource":"doc","actions":"read"},{"kind":"limit","max":"5","max":"9"}],"derivations":[],"rules":[],"tuples":[]}
+{"version":"1","declarations":[],"derivations":[],"rules":[],"tuples":[]}
