@@ -1,0 +1,3 @@
+schema User Doc read write
+field context.mfa bool
+field context.level int

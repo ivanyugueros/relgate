@@ -30,3 +30,54 @@ pub fn run() {
         }
     }
 }
+
+pub fn scoped() {
+    use cedar_policy::SlotId;
+    let mut policies: PolicySet = std::fs::read_to_string("examples/migration/scoped.cedar")
+        .unwrap()
+        .parse()
+        .unwrap();
+    let template = policies.templates().next().unwrap().id().clone();
+    policies
+        .link(
+            template,
+            "bound".parse().unwrap(),
+            [
+                (SlotId::principal(), r#"User::"2087""#.parse().unwrap()),
+                (SlotId::resource(), r#"Doc::"one""#.parse().unwrap()),
+            ]
+            .into(),
+        )
+        .unwrap();
+    let entities=Entities::from_json_str(r#"[{"uid":{"type":"User","id":"1042"},"attrs":{},"parents":[{"type":"Group","id":"staff"}]},{"uid":{"type":"Group","id":"staff"},"attrs":{},"parents":[{"type":"Group","id":"review"}]}]"#,None).unwrap();
+    let auth = Authorizer::new();
+    for user in ["1042", "2087"] {
+        for action in ["read", "write"] {
+            for id in ["one", "two"] {
+                for (flag, level) in [(true, 1), (true, 2), (false, 2), (false, 5)] {
+                    let ctx = Context::from_json_str(
+                        &format!(r#"{{"mfa":{flag},"level":{level}}}"#),
+                        None,
+                    )
+                    .unwrap();
+                    let request = Request::new(
+                        format!(r#"User::"{user}""#).parse().unwrap(),
+                        format!(r#"Action::"{action}""#).parse().unwrap(),
+                        format!(r#"Doc::"{id}""#).parse().unwrap(),
+                        ctx,
+                        None,
+                    )
+                    .unwrap();
+                    let d = auth.is_authorized(&request, &policies, &entities);
+                    assert!(d.diagnostics().errors().next().is_none());
+                    let result = if d.decision() == Decision::Allow {
+                        "allow"
+                    } else {
+                        "deny"
+                    };
+                    println!("User:{user} {action} Doc:{id} context.mfa={flag} context.level={level}|{result}");
+                }
+            }
+        }
+    }
+}

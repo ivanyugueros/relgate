@@ -43,3 +43,24 @@ func TestModel(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestCedarProjection(t *testing.T) {
+	c := CedarProjection{Schema: "schema User Doc read\nfield context.mfa bool"}
+	base := "permit(principal is User, action, resource is Doc) when { context.mfa == true };"
+	for _, s := range []string{"forbid(principal == ?principal, action, resource);", "forbid(principal in Group::\"staff\", action, resource);", "forbid(principal,action,resource) when { context.mfa == \"true\" };", "forbid(principal,action,resource) when { context.mfa == true || unknown };"} {
+		if out, err := ImportCedarTyped(base+"\n"+s, c); err == nil || out != "" {
+			t.Fatal("partial translation", out)
+		}
+	}
+	p, err := ImportCedarTyped(base, c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, err := Compile(p, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d := e.Check("User:1", "read", "Doc:1", nil); d.Allowed || d.Error != "missing attribute" {
+		t.Fatal(d)
+	}
+}
