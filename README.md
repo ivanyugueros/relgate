@@ -8,6 +8,7 @@
   <a href="SPEC.md">Language guide</a> ·
   <a href="#embed">SDK examples</a> ·
   <a href="#performance">Benchmarks</a> ·
+  <a href="ROADMAP.md">Roadmap</a> ·
   <a href="service/README.md">Service</a> ·
   <a href="LICENSE">MIT license</a>
 </p>
@@ -249,7 +250,7 @@ Run `make migration` to check the pinned upstream implementations against 137 re
 
 ## Service and project status
 
-[Design system](design/README.md) covers the logo, typography, diagrams and accessible themes. [Service setup](service/README.md) covers REST, gRPC, PostgreSQL, telemetry and Helm. See [security guidance](SECURITY.md), [contributing](CONTRIBUTING.md) and [release status](ROADMAP.md). This is a development build. An independent security review and public registry releases remain outstanding.
+[Design system](design/README.md) covers the logo, typography, diagrams and accessible themes. [Service setup](service/README.md) covers REST, gRPC, PostgreSQL, telemetry and Helm. See [security guidance](SECURITY.md), [contributing](CONTRIBUTING.md) and [roadmap and release checklist](ROADMAP.md). This is a development build. An independent security review and public registry releases remain outstanding.
 
 [Continuous delivery](deploy/README.md) publishes the verified service image to `ghcr.io/ivanyugueros/relgate:main` after merges. Kubernetes rollout is opt-in.
 
