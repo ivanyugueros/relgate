@@ -2,13 +2,21 @@ import relgate.Engine
 import java.io.File
 
 fun main() {
-    val engine = Engine.compileJson(File("examples/docs.json").readText())
-    val decision = engine.check("user:alice", "read", "doc:plan",
-        mapOf("context.mfa" to "true", "principal.tenant" to "acme", "resource.tenant" to "acme"))
-    check(decision.allowed())
-    println(decision)
-    val bob = engine.check("user:bob", "read", "doc:plan",
-        mapOf("context.mfa" to "true", "principal.tenant" to "acme", "resource.tenant" to "acme"))
+    val engine = Engine.compile(
+        File("examples/docs.rg").readText(),
+        File("examples/docs.tuples").readText()
+    )
+    val snapshot = Engine.compileJson(File("examples/docs.json").readText())
+    val attrs = mapOf("context.mfa" to "true", "principal.tenant" to "acme", "resource.tenant" to "acme")
+
+    fun read(user: String): Engine.Decision {
+        val decision = engine.check(user, "read", "doc:plan", attrs)
+        check(decision == snapshot.check(user, "read", "doc:plan", attrs))
+        println(decision)
+        return decision
+    }
+
+    check(read("user:alice").allowed())
+    val bob = read("user:bob")
     check(!bob.allowed() && bob.forbids() == listOf("blocked") && bob.permits() == listOf("read_docs"))
-    println(bob)
 }
