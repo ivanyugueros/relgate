@@ -7,7 +7,11 @@ import (
 )
 
 func TestConformance(t *testing.T) {
-	data, err := os.ReadFile("../tests/cases.txt")
+	file := os.Getenv("RELGATE_CASES")
+	if file == "" {
+		file = "../tests/cases.txt"
+	}
+	data, err := os.ReadFile(file)
 	if err != nil {
 		t.Fatal(err)
 	}

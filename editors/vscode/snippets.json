@@ -1,0 +1,42 @@
+{
+  "permit": {
+    "prefix": "permit",
+    "body": "permit $1 ${2:read} ${3:doc} when rel ${4:viewer}",
+    "description": "Relgate permit"
+  },
+  "forbid": {
+    "prefix": "forbid",
+    "body": "forbid $1 * ${2:doc} when rel ${3:blocked}",
+    "description": "Relgate forbid"
+  },
+  "schema": {
+    "prefix": "schema",
+    "body": "schema ${1:user} ${2:doc} ${3:read}",
+    "description": "Relgate schema"
+  },
+  "relation": {
+    "prefix": "relation",
+    "body": "relation ${1:doc} ${2:viewer} ${3:user}",
+    "description": "Relgate relation"
+  },
+  "derive": {
+    "prefix": "derive",
+    "body": "derive ${1:doc} ${2:viewer} ${3:viewer} from ${4:parent}",
+    "description": "Relgate derive"
+  },
+  "field": {
+    "prefix": "field",
+    "body": "field ${1:context.mfa} ${2|bool,string,int,time|}",
+    "description": "Relgate field"
+  },
+  "computed": {
+    "prefix": "computed",
+    "body": "computed ${1:doc} ${2:read}",
+    "description": "Relgate computed"
+  },
+  "prepare": {
+    "prefix": "prepare",
+    "body": "prepare ${1:doc:plan} ${2:viewer} ${3:100000}",
+    "description": "Relgate prepare"
+  }
+}

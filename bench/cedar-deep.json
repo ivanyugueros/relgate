@@ -1,0 +1,660 @@
+[
+  {
+    "uid": {
+      "type": "User",
+      "id": "alice"
+    },
+    "attrs": {},
+    "parents": [
+      {
+        "type": "Group",
+        "id": "g0"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Group",
+      "id": "g0"
+    },
+    "attrs": {},
+    "parents": [
+      {
+        "type": "Group",
+        "id": "g1"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Group",
+      "id": "g1"
+    },
+    "attrs": {},
+    "parents": [
+      {
+        "type": "Group",
+        "id": "g2"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Group",
+      "id": "g2"
+    },
+    "attrs": {},
+    "parents": [
+      {
+        "type": "Group",
+        "id": "g3"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Group",
+      "id": "g3"
+    },
+    "attrs": {},
+    "parents": [
+      {
+        "type": "Group",
+        "id": "g4"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Group",
+      "id": "g4"
+    },
+    "attrs": {},
+    "parents": [
+      {
+        "type": "Group",
+        "id": "g5"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Group",
+      "id": "g5"
+    },
+    "attrs": {},
+    "parents": [
+      {
+        "type": "Group",
+        "id": "g6"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Group",
+      "id": "g6"
+    },
+    "attrs": {},
+    "parents": [
+      {
+        "type": "Group",
+        "id": "g7"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Group",
+      "id": "g7"
+    },
+    "attrs": {},
+    "parents": [
+      {
+        "type": "Group",
+        "id": "g8"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Group",
+      "id": "g8"
+    },
+    "attrs": {},
+    "parents": [
+      {
+        "type": "Group",
+        "id": "g9"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Group",
+      "id": "g9"
+    },
+    "attrs": {},
+    "parents": [
+      {
+        "type": "Group",
+        "id": "g10"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Group",
+      "id": "g10"
+    },
+    "attrs": {},
+    "parents": [
+      {
+        "type": "Group",
+        "id": "g11"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Group",
+      "id": "g11"
+    },
+    "attrs": {},
+    "parents": [
+      {
+        "type": "Group",
+        "id": "g12"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Group",
+      "id": "g12"
+    },
+    "attrs": {},
+    "parents": [
+      {
+        "type": "Group",
+        "id": "g13"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Group",
+      "id": "g13"
+    },
+    "attrs": {},
+    "parents": [
+      {
+        "type": "Group",
+        "id": "g14"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Group",
+      "id": "g14"
+    },
+    "attrs": {},
+    "parents": [
+      {
+        "type": "Group",
+        "id": "g15"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Group",
+      "id": "g15"
+    },
+    "attrs": {},
+    "parents": [
+      {
+        "type": "Group",
+        "id": "g16"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Group",
+      "id": "g16"
+    },
+    "attrs": {},
+    "parents": [
+      {
+        "type": "Group",
+        "id": "g17"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Group",
+      "id": "g17"
+    },
+    "attrs": {},
+    "parents": [
+      {
+        "type": "Group",
+        "id": "g18"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Group",
+      "id": "g18"
+    },
+    "attrs": {},
+    "parents": [
+      {
+        "type": "Group",
+        "id": "g19"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Group",
+      "id": "g19"
+    },
+    "attrs": {},
+    "parents": [
+      {
+        "type": "Group",
+        "id": "g20"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Group",
+      "id": "g20"
+    },
+    "attrs": {},
+    "parents": [
+      {
+        "type": "Group",
+        "id": "g21"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Group",
+      "id": "g21"
+    },
+    "attrs": {},
+    "parents": [
+      {
+        "type": "Group",
+        "id": "g22"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Group",
+      "id": "g22"
+    },
+    "attrs": {},
+    "parents": [
+      {
+        "type": "Group",
+        "id": "g23"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Group",
+      "id": "g23"
+    },
+    "attrs": {},
+    "parents": [
+      {
+        "type": "Group",
+        "id": "g24"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Group",
+      "id": "g24"
+    },
+    "attrs": {},
+    "parents": [
+      {
+        "type": "Group",
+        "id": "g25"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Group",
+      "id": "g25"
+    },
+    "attrs": {},
+    "parents": [
+      {
+        "type": "Group",
+        "id": "g26"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Group",
+      "id": "g26"
+    },
+    "attrs": {},
+    "parents": [
+      {
+        "type": "Group",
+        "id": "g27"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Group",
+      "id": "g27"
+    },
+    "attrs": {},
+    "parents": [
+      {
+        "type": "Group",
+        "id": "g28"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Group",
+      "id": "g28"
+    },
+    "attrs": {},
+    "parents": [
+      {
+        "type": "Group",
+        "id": "g29"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Group",
+      "id": "g29"
+    },
+    "attrs": {},
+    "parents": [
+      {
+        "type": "Group",
+        "id": "g30"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Group",
+      "id": "g30"
+    },
+    "attrs": {},
+    "parents": [
+      {
+        "type": "Group",
+        "id": "g31"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Group",
+      "id": "g31"
+    },
+    "attrs": {},
+    "parents": [
+      {
+        "type": "Group",
+        "id": "g32"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Group",
+      "id": "g32"
+    },
+    "attrs": {},
+    "parents": [
+      {
+        "type": "Group",
+        "id": "g33"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Group",
+      "id": "g33"
+    },
+    "attrs": {},
+    "parents": [
+      {
+        "type": "Group",
+        "id": "g34"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Group",
+      "id": "g34"
+    },
+    "attrs": {},
+    "parents": [
+      {
+        "type": "Group",
+        "id": "g35"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Group",
+      "id": "g35"
+    },
+    "attrs": {},
+    "parents": [
+      {
+        "type": "Group",
+        "id": "g36"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Group",
+      "id": "g36"
+    },
+    "attrs": {},
+    "parents": [
+      {
+        "type": "Group",
+        "id": "g37"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Group",
+      "id": "g37"
+    },
+    "attrs": {},
+    "parents": [
+      {
+        "type": "Group",
+        "id": "g38"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Group",
+      "id": "g38"
+    },
+    "attrs": {},
+    "parents": [
+      {
+        "type": "Group",
+        "id": "g39"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Group",
+      "id": "g39"
+    },
+    "attrs": {},
+    "parents": [
+      {
+        "type": "Group",
+        "id": "g40"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Group",
+      "id": "g40"
+    },
+    "attrs": {},
+    "parents": [
+      {
+        "type": "Group",
+        "id": "g41"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Group",
+      "id": "g41"
+    },
+    "attrs": {},
+    "parents": [
+      {
+        "type": "Group",
+        "id": "g42"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Group",
+      "id": "g42"
+    },
+    "attrs": {},
+    "parents": [
+      {
+        "type": "Group",
+        "id": "g43"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Group",
+      "id": "g43"
+    },
+    "attrs": {},
+    "parents": [
+      {
+        "type": "Group",
+        "id": "g44"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Group",
+      "id": "g44"
+    },
+    "attrs": {},
+    "parents": [
+      {
+        "type": "Group",
+        "id": "g45"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Group",
+      "id": "g45"
+    },
+    "attrs": {},
+    "parents": [
+      {
+        "type": "Group",
+        "id": "g46"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Group",
+      "id": "g46"
+    },
+    "attrs": {},
+    "parents": [
+      {
+        "type": "Group",
+        "id": "g47"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Group",
+      "id": "g47"
+    },
+    "attrs": {},
+    "parents": [
+      {
+        "type": "Group",
+        "id": "g48"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Group",
+      "id": "g48"
+    },
+    "attrs": {},
+    "parents": [
+      {
+        "type": "Group",
+        "id": "g49"
+      }
+    ]
+  },
+  {
+    "uid": {
+      "type": "Group",
+      "id": "g49"
+    },
+    "attrs": {},
+    "parents": []
+  }
+]

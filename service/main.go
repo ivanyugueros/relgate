@@ -1,0 +1,197 @@
+// relgated is a private authorization endpoint for trusted application backends.
+package main
+
+import (
+	"context"
+	"crypto/subtle"
+	"database/sql"
+	"errors"
+	"io"
+	"log"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"sync/atomic"
+	"syscall"
+	"time"
+
+	"github.com/ivanyugueros/relgate/go"
+	"github.com/ivanyugueros/relgate/service/api"
+	_ "github.com/lib/pq"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp"
+	sdk "go.opentelemetry.io/otel/sdk/trace"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/metadata"
+	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/encoding/protojson"
+)
+
+const maxSize = 64 << 10
+
+type server struct {
+	api.UnimplementedAuthorizerServer
+	engine atomic.Pointer[relgate.Engine]
+	token  string
+}
+
+func (s *server) authorized(auth string) bool {
+	return s.token != "" && subtle.ConstantTimeCompare([]byte(auth), []byte("Bearer "+s.token)) == 1
+}
+func (s *server) decide(ctx context.Context, r *api.CheckRequest) (*api.CheckResponse, error) {
+	e := s.engine.Load()
+	if e == nil {
+		return nil, status.Error(codes.Unavailable, "snapshot unavailable")
+	}
+	_, span := otel.Tracer("relgate").Start(ctx, "relgate.check")
+	defer span.End()
+	d := e.Check(r.Principal, r.Action, r.Resource, r.Attributes)
+	span.SetAttributes(attribute.Bool("relgate.allowed", d.Allowed), attribute.Bool("relgate.error", d.Error != ""))
+	return &api.CheckResponse{Allowed: d.Allowed, Permits: d.Permits, Forbids: d.Forbids, Error: d.Error}, nil
+}
+
+func (s *server) Check(ctx context.Context, r *api.CheckRequest) (*api.CheckResponse, error) {
+	auth := metadata.ValueFromIncomingContext(ctx, "authorization")
+	if len(auth) != 1 || !s.authorized(auth[0]) {
+		return nil, status.Error(codes.Unauthenticated, "unauthorized")
+	}
+	return s.decide(ctx, r)
+}
+
+func (s *server) handler() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /ready", func(w http.ResponseWriter, r *http.Request) {
+		if s.engine.Load() == nil {
+			w.WriteHeader(503)
+			return
+		}
+		w.WriteHeader(204)
+	})
+	mux.HandleFunc("POST /v1/check", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		if len(r.Header.Values("Authorization")) != 1 || !s.authorized(r.Header.Get("Authorization")) {
+			http.Error(w, "unauthorized", 401)
+			return
+		}
+		b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxSize))
+		var req api.CheckRequest
+		if err != nil || protojson.Unmarshal(b, &req) != nil {
+			http.Error(w, "invalid request", 400)
+			return
+		}
+		d, err := s.decide(r.Context(), &req)
+		if err != nil {
+			http.Error(w, "snapshot unavailable", 503)
+			return
+		}
+		out, err := (protojson.MarshalOptions{EmitUnpopulated: true}).Marshal(d)
+		if err != nil {
+			http.Error(w, "encoding error", 500)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Write(out)
+	})
+	return mux
+}
+
+func load(ctx context.Context) (*relgate.Engine, error) {
+	if dsn := os.Getenv("DATABASE_URL"); dsn != "" {
+		db, err := sql.Open("postgres", dsn)
+		if err != nil {
+			return nil, err
+		}
+		defer db.Close()
+		var p, t string
+		err = db.QueryRowContext(ctx, "SELECT policy, tuples FROM relgate_snapshots WHERE name=$1", env("SNAPSHOT", "default")).Scan(&p, &t)
+		if err != nil {
+			return nil, err
+		}
+		return relgate.Compile(p, t)
+	}
+	p, err := os.ReadFile(env("POLICY", "policy.rg"))
+	if err != nil {
+		return nil, err
+	}
+	t, err := os.ReadFile(env("TUPLES", "tuples.txt"))
+	if err != nil {
+		return nil, err
+	}
+	return relgate.Compile(string(p), string(t))
+}
+
+func (s *server) reload() error {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	e, err := load(ctx)
+	// Failed reload blocks new checks until the next successful load.
+	s.engine.Store(e)
+	return err
+}
+func env(k, fallback string) string {
+	if x := os.Getenv(k); x != "" {
+		return x
+	}
+	return fallback
+}
+
+func serve() error {
+	s := &server{token: os.Getenv("RELGATE_TOKEN")}
+	if len(s.token) < 32 {
+		return errors.New("set RELGATE_TOKEN to a random secret of at least 32 bytes")
+	}
+	if err := s.reload(); err != nil {
+		return errors.New("initial snapshot unavailable or invalid")
+	}
+	if os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT") != "" {
+		exporter, err := otlptracehttp.New(context.Background())
+		if err != nil {
+			return err
+		}
+		provider := sdk.NewTracerProvider(sdk.WithBatcher(exporter))
+		otel.SetTracerProvider(provider)
+		defer func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+			defer cancel()
+			provider.Shutdown(ctx)
+		}()
+	}
+	listener, err := net.Listen("tcp", env("GRPC_ADDR", "127.0.0.1:9090"))
+	if err != nil {
+		return err
+	}
+	rpc := grpc.NewServer(grpc.MaxRecvMsgSize(maxSize))
+	api.RegisterAuthorizerServer(rpc, s)
+	defer rpc.Stop()
+	web := &http.Server{Addr: env("HTTP_ADDR", "127.0.0.1:8080"), Handler: s.handler(), ReadTimeout: 5 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 8192}
+	defer web.Close()
+	signals := make(chan os.Signal, 1)
+	signal.Notify(signals, syscall.SIGHUP, syscall.SIGTERM, os.Interrupt)
+	defer signal.Stop(signals)
+	errs := make(chan error, 2)
+	go func() { errs <- rpc.Serve(listener) }()
+	go func() { errs <- web.ListenAndServe() }()
+	for {
+		select {
+		case err := <-errs:
+			return err
+		case sig := <-signals:
+			if sig != syscall.SIGHUP {
+				return nil
+			}
+			if err := s.reload(); err != nil {
+				log.Print("reload failed, checks disabled")
+			} else {
+				log.Print("snapshot reloaded")
+			}
+		}
+	}
+}
+func main() {
+	if err := serve(); err != nil {
+		log.Fatal(err)
+	}
+}

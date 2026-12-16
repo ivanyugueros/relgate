@@ -1,7 +1,8 @@
 use relgate::Engine;
 #[test]
 fn conformance() {
-    for (i, line) in include_str!("../../tests/cases.txt").lines().enumerate() {
+    let file = std::env::var("RELGATE_CASES").unwrap_or_else(|_| "../tests/cases.txt".into());
+    for (i, line) in std::fs::read_to_string(file).unwrap().lines().enumerate() {
         if line.starts_with("//") {
             continue;
         }
@@ -33,7 +34,8 @@ fn conformance() {
 
 #[test]
 fn json_snapshot() {
-    let e = Engine::compile_json(include_str!("../../examples/docs.json")).unwrap();
+    let e =
+        Engine::compile_json(&std::fs::read_to_string("../examples/docs.json").unwrap()).unwrap();
     let attrs = ["principal.tenant", "resource.tenant", "context.mfa"]
         .into_iter()
         .map(|k| {
@@ -49,7 +51,32 @@ fn json_snapshot() {
     assert!(!bob.allowed);
     assert_eq!(bob.permits, ["read_docs"]);
     assert_eq!(bob.forbids, ["blocked"]);
-    for line in include_str!("../../tests/invalid-json.txt").lines() {
+    for line in std::fs::read_to_string("../tests/invalid-json.txt")
+        .unwrap()
+        .lines()
+    {
         assert!(Engine::compile_json(line).is_err(), "accepted {line}");
     }
+}
+
+#[test]
+fn update_and_explain() {
+    let store = relgate::Store::new(
+        Engine::compile(
+            "prepare doc:d v 100\npermit p read doc when rel v",
+            "user:a v doc:d",
+        )
+        .unwrap(),
+    );
+    let old = store.snapshot();
+    assert!(store.update("user:a v doc:d", "bad").is_err());
+    assert!(std::sync::Arc::ptr_eq(&store.snapshot(), &old));
+    store.update("user:a v doc:d", "user:b v doc:d").unwrap();
+    let attrs = Default::default();
+    assert!(old.check("user:a", "read", "doc:d", &attrs).allowed);
+    let new = store.snapshot();
+    assert!(!new.check("user:a", "read", "doc:d", &attrs).allowed);
+    let trace = new.explain("user:b", "read", "doc:d", &attrs);
+    assert!(trace.decision.allowed);
+    assert_eq!(trace.rules[0].conditions, [true]);
 }

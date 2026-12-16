@@ -1,5 +1,5 @@
 .PHONY: test rust go jvm kotlin
-test: rust go jvm kotlin
+test: rust go jvm kotlin cli
 
 rust:
 	cd rust && cargo test
@@ -29,6 +29,7 @@ kotlin: build/relgate.jar
 
 .PHONY: benchmark
 benchmark: build/relgate.jar
+	python3 bench/prepare.py
 	cd bench/rust && cargo build --release --locked
 	cd bench/go && go build -mod=readonly -o ../../build/bench-go .
 	javac --release 17 -cp $< -d build/test bench/Bench.java
@@ -37,3 +38,65 @@ benchmark: build/relgate.jar
 	GOMAXPROCS=4 build/bench-go >>build/results.csv
 	java -Xms256m -Xmx256m -cp $<:$(JACKSON):build/test Bench >>build/results.csv
 	python3 bench/summary.py build/results.csv
+
+.PHONY: scale
+scale: build/relgate.jar
+	cd bench/rust && cargo build --release --locked
+	cd bench/go && go build -mod=readonly -o ../../build/bench-go .
+	javac --release 21 -cp $< -d build/test bench/Scale.java
+	python3 bench/scale.py $<:$(JACKSON):build/test
+
+.PHONY: cli
+cli:
+	cd go && go build -o ../build/bin/relgate ./cmd/relgate
+	build/bin/relgate test -policy examples/typed.rg -tuples examples/docs.tuples examples/typed.tests
+	build/bin/relgate fmt -policy examples/typed.rg | diff - examples/typed.rg
+	build/bin/relgate explain -json examples/docs.json user:alice read doc:plan context.mfa=true principal.tenant=x resource.tenant=x
+
+.PHONY: properties service
+properties:
+	mkdir -p build
+	python3 tests/properties.py
+	RELGATE_CASES="$(CURDIR)/build/generated.txt" $(MAKE) rust go jvm
+
+service:
+	cd service && go test ./... && go build -o ../build/bin/relgated .
+
+.PHONY: container-files image
+container-files:
+	mkdir -p build/container
+	cd service && CGO_ENABLED=0 GOOS=linux go build -trimpath -o ../build/container/relgated .
+	cat /usr/share/ca-certificates/mozilla/*.crt >build/container/ca-certificates.crt
+	chmod 755 build/container/relgated
+	chmod 644 build/container/ca-certificates.crt
+
+image: container-files
+	docker build -t relgate:0.2.0 -f deploy/Dockerfile build/container
+
+.PHONY: playground
+playground:
+	mkdir -p build
+	cd go && GOOS=js GOARCH=wasm go build -trimpath -ldflags="-s -w" -o ../build/relgate.wasm ./cmd/playground
+	python3 playground/package.py "$$(go env GOROOT)"
+
+.PHONY: churn
+churn: build/relgate.jar
+	cd bench/rust && cargo build --release --locked
+	cd bench/go && go build -mod=readonly -o ../../build/bench-go .
+	javac --release 17 -cp $< -d build/test bench/Churn.java
+	python3 bench/scale.py --fixtures-only
+	python3 bench/churn.py $<:$(JACKSON):build/test
+
+.PHONY: migration migration-replay
+migration: cli
+	cd bench/rust && cargo build --release --locked
+	cd bench/go && go build -mod=readonly -o ../../build/bench-go .
+	RELGATE_MIGRATION=1 bench/rust/target/release/relgate-bench >build/cedar.expected
+	RELGATE_MIGRATION=1 build/bench-go >build/openfga.expected
+	diff -u tests/cedar.expected build/cedar.expected
+	diff -u tests/openfga.expected build/openfga.expected
+	$(MAKE) migration-replay
+
+migration-replay: cli
+	python3 tests/migrate.py
+	RELGATE_CASES="$(CURDIR)/build/migration.txt" $(MAKE) rust go jvm

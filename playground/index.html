@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Relgate · Policy playground</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f2;color:#182f2c;font:15px system-ui}
+main{width:min(1200px,94%);margin:32px auto}header,.row,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{justify-content:space-between}h1{font-size:clamp(23px,3vw,34px);letter-spacing:-1px;margin:0}h2{font-size:17px;margin:0 0 14px}
+small{color:#49685e}nav{margin:24px 0 18px}button,input{font:inherit;border:1px solid #c9d5cf;border-radius:7px;background:white;padding:9px 12px;color:inherit}
+button{cursor:pointer}button:hover{border-color:#20866c}button.primary{background:#14584a;color:white;font-weight:600;width:100%;margin-top:14px;padding:13px}
+button:disabled{opacity:.55}section{display:grid;grid-template-columns:1.55fr 1fr;gap:18px}
+article{padding:21px;border-radius:14px;background:white;border:1px solid #dfe6e2;margin-bottom:16px}
+textarea,pre{font:13px/1.6 ui-monospace,monospace;white-space:pre;overflow:auto}
+textarea{width:100%;resize:vertical;border-radius:8px;padding:14px;color:#dcf7ed;background:#16332f;border:none;tab-size:2}
+label{display:block;font-size:13px;font-weight:600;flex:1;min-width:120px}input{display:block;width:100%;margin:5px 0 12px;font:14px monospace}
+#attrs{background:#eef4f1;color:#172e29;margin-top:5px}#status{font-size:24px;font-weight:700}
+[data-ok="true"]{color:#13705b}[data-ok="false"]{color:#a93528}
+#detail{white-space:pre-wrap;overflow-wrap:anywhere;min-height:42px}
+@media(max-width:850px){section{grid-template-columns:1fr}main{margin:20px auto}article{padding:14px}}
+</style></head>
+<body><main>
+<header><h1>Relgate <span style="font-weight:400">/ Policy playground</span></h1><small>Local evaluation · Go WebAssembly</small></header>
+<nav>Try a request <button data-case="alice">Alice reads</button><button data-case="bob">Bob is blocked</button><button data-case="expired">Expired document</button><button id="reset">Reset example</button></nav>
+<section><div><article><h2><label for="policy">Policy · typed.rg</label></h2>
+<textarea id="policy" spellcheck="false" rows="19">@@POLICY@@</textarea></article>
+<article><h2><label for="tuples">Relationship tuples</label></h2>
+<textarea id="tuples" spellcheck="false" rows="6">@@TUPLES@@</textarea></article></div>
+<div><article><h2>Request</h2><div class="row"><label>Principal<input id="principal" value="user:alice"></label>
+<label>Action<input id="action" value="read"></label></div>
+<label>Resource<input id="resource" value="doc:plan"></label>
+<label>Attributes · one key=value per line<textarea rows="8" id="attrs" spellcheck="false"></textarea></label>
+<button class="primary" id="check" disabled>Loading engine…</button></article>
+<article aria-live="polite"><h2>Decision</h2><div id="status">Loading</div><pre id="detail"></pre>
+<small>Conditions appear in source order. A matching forbid overrides every permit.</small></article></div></section>
+<details><summary>Licenses</summary><pre>@@LICENSE@@
+@@GO_LICENSE@@</pre></details>
+</main><script>@@RUNTIME@@</script>
+<script>
+const el=id=>document.getElementById(id);
+function evaluate(){
+ if (!window.relgate) return;
+ try{
+  const attrs=Object.create(null);
+  for(const line of el('attrs').value.split('\n').filter(Boolean)){
+   const k=line.indexOf('='), name=line.slice(0,k);
+   if(k<1||Object.hasOwn(attrs,name))throw Error('Use one unique key=value per line.');
+   attrs[name]=line.slice(k+1);
+  }
+  const d=window.relgate(...['policy','tuples','principal','action','resource'].map(k=>el(k).value),JSON.stringify(attrs));
+  if(d.error)throw Error(d.error);
+  el('status').textContent=d.Allowed?'Allow':'Deny';
+  el('status').dataset.ok=String(d.Allowed);
+  const rows=(d.Rules||[]).map(r=>(r.Matched?'✓ ':'– ')+r.Effect+' '+r.ID+'\n  '+(r.Conditions||[]).map(x=>x?'pass':'fail').join(' · '));
+  el('detail').textContent=[d.Error,...rows].filter(Boolean).join('\n\n')||'No matching scope.';
+ }catch(e){el('status').textContent='Invalid input';el('status').dataset.ok='false';el('detail').textContent=e.message}
+}
+function preset(key){
+ el('principal').value=key==='bob'?'user:bob':'user:alice';
+ el('resource').value='doc:plan';el('action').value='read';
+ el('attrs').value=['principal.tenant=acme','resource.tenant=acme','principal.role=owner','context.level=3','context.mfa=true','context.now='+(key==='expired'?200:100),'resource.expires=200'].join('\n');
+ evaluate();
+}
+document.querySelectorAll('[data-case]').forEach(b=>b.onclick=()=>preset(b.dataset.case));
+el('reset').onclick=()=>{for(const k of ['policy','tuples'])el(k).value=el(k).defaultValue;preset('alice')};
+el('check').onclick=evaluate;
+document.addEventListener('input',()=>{el('status').textContent='Run to update';el('status').removeAttribute('data-ok');el('detail').textContent=''});
+preset('alice');
+const go=new Go();
+WebAssembly.instantiate(Uint8Array.from(atob('@@WASM@@'),c=>c.charCodeAt(0)),go.importObject).then(({instance})=>{
+ go.run(instance);el('check').disabled=false;el('check').textContent='Evaluate request';evaluate()
+}).catch(e=>el('status').textContent=e.message);
+</script></body></html>

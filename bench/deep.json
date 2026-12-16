@@ -1,0 +1,274 @@
+{
+  "version": "1",
+  "derivations": [],
+  "rules": [
+    {
+      "id": "read_docs",
+      "effect": "permit",
+      "action": "read",
+      "resource": "doc",
+      "when": [
+        {
+          "relation": "viewer"
+        }
+      ]
+    }
+  ],
+  "tuples": [
+    {
+      "user": "user:alice",
+      "relation": "member",
+      "object": "group:g0"
+    },
+    {
+      "user": "group:g0#member",
+      "relation": "member",
+      "object": "group:g1"
+    },
+    {
+      "user": "group:g1#member",
+      "relation": "member",
+      "object": "group:g2"
+    },
+    {
+      "user": "group:g2#member",
+      "relation": "member",
+      "object": "group:g3"
+    },
+    {
+      "user": "group:g3#member",
+      "relation": "member",
+      "object": "group:g4"
+    },
+    {
+      "user": "group:g4#member",
+      "relation": "member",
+      "object": "group:g5"
+    },
+    {
+      "user": "group:g5#member",
+      "relation": "member",
+      "object": "group:g6"
+    },
+    {
+      "user": "group:g6#member",
+      "relation": "member",
+      "object": "group:g7"
+    },
+    {
+      "user": "group:g7#member",
+      "relation": "member",
+      "object": "group:g8"
+    },
+    {
+      "user": "group:g8#member",
+      "relation": "member",
+      "object": "group:g9"
+    },
+    {
+      "user": "group:g9#member",
+      "relation": "member",
+      "object": "group:g10"
+    },
+    {
+      "user": "group:g10#member",
+      "relation": "member",
+      "object": "group:g11"
+    },
+    {
+      "user": "group:g11#member",
+      "relation": "member",
+      "object": "group:g12"
+    },
+    {
+      "user": "group:g12#member",
+      "relation": "member",
+      "object": "group:g13"
+    },
+    {
+      "user": "group:g13#member",
+      "relation": "member",
+      "object": "group:g14"
+    },
+    {
+      "user": "group:g14#member",
+      "relation": "member",
+      "object": "group:g15"
+    },
+    {
+      "user": "group:g15#member",
+      "relation": "member",
+      "object": "group:g16"
+    },
+    {
+      "user": "group:g16#member",
+      "relation": "member",
+      "object": "group:g17"
+    },
+    {
+      "user": "group:g17#member",
+      "relation": "member",
+      "object": "group:g18"
+    },
+    {
+      "user": "group:g18#member",
+      "relation": "member",
+      "object": "group:g19"
+    },
+    {
+      "user": "group:g19#member",
+      "relation": "member",
+      "object": "group:g20"
+    },
+    {
+      "user": "group:g20#member",
+      "relation": "member",
+      "object": "group:g21"
+    },
+    {
+      "user": "group:g21#member",
+      "relation": "member",
+      "object": "group:g22"
+    },
+    {
+      "user": "group:g22#member",
+      "relation": "member",
+      "object": "group:g23"
+    },
+    {
+      "user": "group:g23#member",
+      "relation": "member",
+      "object": "group:g24"
+    },
+    {
+      "user": "group:g24#member",
+      "relation": "member",
+      "object": "group:g25"
+    },
+    {
+      "user": "group:g25#member",
+      "relation": "member",
+      "object": "group:g26"
+    },
+    {
+      "user": "group:g26#member",
+      "relation": "member",
+      "object": "group:g27"
+    },
+    {
+      "user": "group:g27#member",
+      "relation": "member",
+      "object": "group:g28"
+    },
+    {
+      "user": "group:g28#member",
+      "relation": "member",
+      "object": "group:g29"
+    },
+    {
+      "user": "group:g29#member",
+      "relation": "member",
+      "object": "group:g30"
+    },
+    {
+      "user": "group:g30#member",
+      "relation": "member",
+      "object": "group:g31"
+    },
+    {
+      "user": "group:g31#member",
+      "relation": "member",
+      "object": "group:g32"
+    },
+    {
+      "user": "group:g32#member",
+      "relation": "member",
+      "object": "group:g33"
+    },
+    {
+      "user": "group:g33#member",
+      "relation": "member",
+      "object": "group:g34"
+    },
+    {
+      "user": "group:g34#member",
+      "relation": "member",
+      "object": "group:g35"
+    },
+    {
+      "user": "group:g35#member",
+      "relation": "member",
+      "object": "group:g36"
+    },
+    {
+      "user": "group:g36#member",
+      "relation": "member",
+      "object": "group:g37"
+    },
+    {
+      "user": "group:g37#member",
+      "relation": "member",
+      "object": "group:g38"
+    },
+    {
+      "user": "group:g38#member",
+      "relation": "member",
+      "object": "group:g39"
+    },
+    {
+      "user": "group:g39#member",
+      "relation": "member",
+      "object": "group:g40"
+    },
+    {
+      "user": "group:g40#member",
+      "relation": "member",
+      "object": "group:g41"
+    },
+    {
+      "user": "group:g41#member",
+      "relation": "member",
+      "object": "group:g42"
+    },
+    {
+      "user": "group:g42#member",
+      "relation": "member",
+      "object": "group:g43"
+    },
+    {
+      "user": "group:g43#member",
+      "relation": "member",
+      "object": "group:g44"
+    },
+    {
+      "user": "group:g44#member",
+      "relation": "member",
+      "object": "group:g45"
+    },
+    {
+      "user": "group:g45#member",
+      "relation": "member",
+      "object": "group:g46"
+    },
+    {
+      "user": "group:g46#member",
+      "relation": "member",
+      "object": "group:g47"
+    },
+    {
+      "user": "group:g47#member",
+      "relation": "member",
+      "object": "group:g48"
+    },
+    {
+      "user": "group:g48#member",
+      "relation": "member",
+      "object": "group:g49"
+    },
+    {
+      "user": "group:g49#member",
+      "relation": "viewer",
+      "object": "doc:plan"
+    }
+  ]
+}

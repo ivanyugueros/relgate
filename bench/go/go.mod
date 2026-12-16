@@ -4,7 +4,7 @@ go 1.24.4
 
 require (
 	github.com/openfga/openfga v1.8.16
-	relgate v0.0.0
+	github.com/ivanyugueros/relgate/go v0.0.0
 )
 
 require (
@@ -72,4 +72,4 @@ require (
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 )
 
-replace relgate => ../../go
+replace github.com/ivanyugueros/relgate/go => ../../go

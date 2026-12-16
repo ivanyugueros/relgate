@@ -1,0 +1,19 @@
+syntax = "proto3";
+package relgate.v1;
+option go_package = "github.com/ivanyugueros/relgate/service/api";
+
+service Authorizer {
+  rpc Check(CheckRequest) returns (CheckResponse);
+}
+message CheckRequest {
+  string principal = 1;
+  string action = 2;
+  string resource = 3;
+  map<string, string> attributes = 4;
+}
+message CheckResponse {
+  bool allowed = 1;
+  repeated string permits = 2;
+  repeated string forbids = 3;
+  string error = 4;
+}

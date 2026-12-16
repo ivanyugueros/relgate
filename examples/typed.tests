@@ -1,0 +1,4 @@
+allow user:alice read doc:plan principal.tenant=x resource.tenant=x context.mfa=true context.now=10 resource.expires=20
+deny user:alice read doc:plan principal.tenant=x resource.tenant=x context.mfa=false context.now=10 resource.expires=20
+deny user:alice read doc:plan principal.tenant=x resource.tenant=x context.mfa=true context.now=20 resource.expires=20
+deny user:bob edit doc:plan principal.tenant=x resource.tenant=x principal.role=owner context.level=3 context.now=10 resource.expires=20

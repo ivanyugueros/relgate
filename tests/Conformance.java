@@ -23,7 +23,16 @@ class Conformance {
 
     public static void main(String[] args) throws Exception {
         int count = 0;
-        for (String line : Files.readAllLines(Path.of("tests/cases.txt"))) {
+        Engine old = Engine.compile("prepare doc:d v 100\npermit p read doc when rel v","user:a v doc:d");
+        Engine.Store store = new Engine.Store(old);
+        try { store.update("user:a v doc:d","bad"); throw new AssertionError(); }
+        catch (IllegalArgumentException expected) { if (store.snapshot() != old) throw new AssertionError(); }
+        store.update("user:a v doc:d","user:b v doc:d");
+        var trace = store.snapshot().explain("user:b","read","doc:d", Map.of());
+        if (!trace.decision().allowed() || !trace.rules().get(0).conditions().equals(List.of(true)) ||
+            !old.check("user:a","read","doc:d",Map.of()).allowed() ||
+            store.snapshot().check("user:a","read","doc:d",Map.of()).allowed()) throw new AssertionError();
+        for (String line : Files.readAllLines(Path.of(System.getenv().getOrDefault("RELGATE_CASES","tests/cases.txt")))) {
             if (line.startsWith("//")) continue;
             String[] w = line.split("[|]", 5);
             String got = run(w);

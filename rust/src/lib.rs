@@ -1,5 +1,48 @@
 //! Relgate v1 authorization over an immutable relationship snapshot.
+mod edges;
 mod json;
+pub mod pool;
+mod schema;
+use std::sync::{Arc, RwLock};
+
+#[derive(Debug)]
+pub struct RuleResult {
+    pub id: String,
+    pub permit: bool,
+    pub matched: bool,
+    pub conditions: Vec<bool>,
+}
+#[derive(Debug)]
+pub struct Explanation {
+    pub decision: Decision,
+    pub rules: Vec<RuleResult>,
+}
+
+/// Readers pin a complete snapshot while writers validate a new version.
+pub struct Store(RwLock<Arc<Engine>>);
+impl Store {
+    pub fn new(e: Engine) -> Self {
+        Self(RwLock::new(Arc::new(e)))
+    }
+    pub fn snapshot(&self) -> Arc<Engine> {
+        self.0.read().unwrap().clone()
+    }
+    pub fn replace(&self, e: Engine) {
+        *self.0.write().unwrap() = Arc::new(e)
+    }
+    pub fn update(&self, remove: &str, add: &str) -> Result<(), String> {
+        loop {
+            let old = self.snapshot();
+            let next = old.with_updates(remove, add)?;
+            let mut current = self.0.write().unwrap();
+            if Arc::ptr_eq(&current, &old) {
+                *current = Arc::new(next);
+                return Ok(());
+            }
+        }
+    }
+}
+use std::collections::VecDeque;
 use std::collections::{HashMap, HashSet};
 
 #[derive(Debug, PartialEq, Eq)]
@@ -9,12 +52,22 @@ pub struct Decision {
     pub forbids: Vec<String>,
     pub error: Option<String>,
 }
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub struct Engine {
-    edges: HashMap<(String, String), Vec<String>>,
-    derives: HashMap<(String, String), Vec<(String, Option<String>)>>,
-    rules: Vec<Rule>,
+    edges: edges::Edges,
+    derives: Arc<HashMap<(String, String), Vec<(String, Option<String>)>>>,
+    rules: Arc<Vec<Rule>>,
+    index: Arc<HashMap<(String, String), Vec<usize>>>,
+    model: Arc<schema::Schema>,
+    limit: Option<usize>,
+    plans: HashMap<(String, String), usize>,
+    prepared: Arc<HashMap<(String, String), Closure>>,
 }
+struct Closure {
+    first: HashMap<String, usize>,
+    miss: usize,
+}
+#[derive(Clone)]
 struct Rule {
     permit: bool,
     id: String,
@@ -22,9 +75,11 @@ struct Rule {
     kind: String,
     tests: Vec<Test>,
 }
+#[derive(Clone)]
 enum Test {
     Rel(String),
-    Compare(String, bool, String),
+    Or,
+    Compare(String, String, String),
 }
 
 fn atom(s: &str) -> bool {
@@ -53,10 +108,12 @@ fn lines(src: &str) -> impl Iterator<Item = (usize, Vec<&str>)> {
         })
         .filter(|(_, w)| !w.is_empty() && !w[0].starts_with("//"))
 }
-fn tests(mut w: &[&str]) -> Option<Vec<Test>> {
+fn tests(mut w: &[&str], typed: bool) -> Option<Vec<Test>> {
     let mut out = vec![];
     while !w.is_empty() {
-        if w[0] != if out.is_empty() { "when" } else { "and" } {
+        if typed && !out.is_empty() && w[0] == "or" {
+            out.push(Test::Or)
+        } else if w[0] != if out.is_empty() { "when" } else { "and" } {
             return None;
         }
         match &w[1..] {
@@ -65,9 +122,14 @@ fn tests(mut w: &[&str]) -> Option<Vec<Test>> {
                 w = tail
             }
             [a, op, b, tail @ ..]
-                if field(a) && matches!(*op, "==" | "!=") && (atom(b) || entity(b) || field(b)) =>
+                if field(a)
+                    && (typed || matches!(*op, "==" | "!="))
+                    && (atom(b)
+                        || entity(b)
+                        || field(b)
+                        || typed && matches!(*op, "in" | "notin")) =>
             {
-                out.push(Test::Compare(a.to_string(), *op == "==", b.to_string()));
+                out.push(Test::Compare(a.to_string(), op.to_string(), b.to_string()));
                 w = tail
             }
             _ => return None,
@@ -79,13 +141,50 @@ impl Engine {
     pub fn compile(policy: &str, tuples: &str) -> Result<Self, String> {
         let mut e = Engine::default();
         let mut ids = HashSet::new();
+        let mut body = false;
         for (i, w) in lines(policy) {
             let err = format!("invalid policy line {i}");
+            if !body {
+                match w.as_slice() {
+                    ["prepare", obj, rel, n] if entity(obj) && atom(rel) => {
+                        let cap = n
+                            .parse::<usize>()
+                            .ok()
+                            .filter(|v| (1..=1_000_000).contains(v) && v.to_string() == *n)
+                            .ok_or_else(|| err.clone())?;
+                        if e.plans
+                            .insert((obj.to_string(), rel.to_string()), cap)
+                            .is_some()
+                        {
+                            return Err(err);
+                        }
+                        continue;
+                    }
+                    ["limit", n] if e.limit.is_none() => {
+                        e.limit = n
+                            .parse::<usize>()
+                            .ok()
+                            .filter(|v| (1..=1_000_000_000).contains(v) && v.to_string() == *n);
+                        if e.limit.is_none() {
+                            return Err(err);
+                        }
+                        continue;
+                    }
+                    ["schema" | "tenant" | "relation" | "computed" | "field", ..] => {
+                        if !Arc::make_mut(&mut e.model).declare(&w) {
+                            return Err(err);
+                        }
+                        continue;
+                    }
+                    _ => {}
+                }
+            }
+            body = true;
             match w.as_slice() {
                 ["derive", kind, r, target] | ["derive", kind, r, target, "from", _]
-                    if w.iter().all(|s| atom(s)) =>
+                    if w.iter().all(|s| atom(s)) && e.model.derivation(&w) =>
                 {
-                    e.derives
+                    Arc::make_mut(&mut e.derives)
                         .entry((kind.to_string(), r.to_string()))
                         .or_default()
                         .push((target.to_string(), w.get(5).map(|p| p.to_string())));
@@ -96,20 +195,51 @@ impl Engine {
                         && ids.insert(*id)
                         && [action, kind].iter().all(|s| **s == "*" || atom(s)) =>
                 {
-                    e.rules.push(Rule {
+                    let rule = Rule {
                         permit: *effect == "permit",
                         id: id.to_string(),
                         action: action.to_string(),
                         kind: kind.to_string(),
-                        tests: tests(tail).ok_or(err)?,
-                    })
+                        tests: tests(tail, e.model.typed()).ok_or_else(|| err.clone())?,
+                    };
+                    if !e.model.rule(&rule) {
+                        return Err(err);
+                    }
+                    Arc::make_mut(&mut e.index)
+                        .entry((rule.action.clone(), rule.kind.clone()))
+                        .or_default()
+                        .push(e.rules.len());
+                    Arc::make_mut(&mut e.rules).push(rule)
                 }
                 _ => return Err(err),
             }
         }
+        if !e.model.graph(|k| e.derives.contains_key(k)) {
+            return Err("invalid schema".into());
+        }
+        if e.plans
+            .keys()
+            .any(|(obj, rel)| !e.model.preparable(obj, rel))
+        {
+            return Err("invalid preparation".into());
+        }
+        e.apply(tuples, false, false)?;
+        e.prepare();
+        Ok(e)
+    }
+
+    pub fn with_updates(&self, remove: &str, add: &str) -> Result<Self, String> {
+        let mut next = self.clone();
+        next.apply(remove, true, true)?;
+        next.apply(add, false, true)?;
+        next.prepare();
+        Ok(next)
+    }
+    fn apply(&mut self, tuples: &str, remove: bool, dedup: bool) -> Result<(), String> {
         for (i, w) in lines(tuples) {
             if w.len() != 3
                 || !entity(w[2])
+                || !self.model.tuple(&w)
                 || !atom(w[1])
                 || !(entity(w[0])
                     || w[0]
@@ -118,26 +248,80 @@ impl Engine {
             {
                 return Err(format!("invalid tuple line {i}"));
             }
-            e.edges
-                .entry((w[2].into(), w[1].into()))
-                .or_default()
-                .push(w[0].into());
+            let key = (w[2].into(), w[1].into());
+            let bucket = self.edges.edit(&key);
+            if remove {
+                if let Some(list) = bucket.get_mut(&key) {
+                    Arc::make_mut(list).retain(|v| v != w[0]);
+                    if list.is_empty() {
+                        bucket.remove(&key);
+                    }
+                }
+            } else {
+                let list = Arc::make_mut(bucket.entry(key).or_default());
+                if !dedup || !list.iter().any(|v| v == w[0]) {
+                    list.push(w[0].into())
+                }
+            }
         }
-        Ok(e)
+        Ok(())
     }
-    fn related(&self, p: &str, r: &str, obj: &str) -> bool {
-        let mut pending = vec![(obj.to_owned(), r.to_owned())];
+    fn prepare(&mut self) {
+        if self.plans.is_empty() {
+            return;
+        }
+        let mut table = HashMap::new();
+        for (key, &cap) in &self.plans {
+            let mut remaining = cap;
+            let mut c = Closure {
+                first: HashMap::new(),
+                miss: cap,
+            };
+            if self
+                .walk("", &key.1, &key.0, &mut remaining, Some(&mut c))
+                .is_some()
+            {
+                c.miss -= remaining;
+                table.insert(key.clone(), c);
+            }
+        }
+        self.prepared = Arc::new(table);
+    }
+    fn related(&self, p: &str, r: &str, obj: &str, remaining: &mut usize) -> Option<bool> {
+        if !self.prepared.is_empty() {
+            if let Some(c) = self.prepared.get(&(obj.into(), r.into())) {
+                let first = c.first.get(p);
+                *remaining = remaining.checked_sub(*first.unwrap_or(&c.miss))?;
+                return Some(first.is_some());
+            }
+        }
+        self.walk(p, r, obj, remaining, None)
+    }
+    fn walk(
+        &self,
+        p: &str,
+        r: &str,
+        obj: &str,
+        remaining: &mut usize,
+        mut collect: Option<&mut Closure>,
+    ) -> Option<bool> {
+        let mut pending = VecDeque::from([(obj.to_owned(), r.to_owned())]);
         let mut seen = HashSet::new();
-        while let Some(key) = pending.pop() {
+        while let Some(key) = pending.pop_front() {
             if !seen.insert(key.clone()) {
                 continue;
             }
-            for subject in self.edges.get(&key).into_iter().flatten() {
+            for subject in self.edges.get(&key).into_iter().flat_map(|v| v.iter()) {
+                *remaining = remaining.checked_sub(1)?;
                 if subject == p {
-                    return true;
+                    return Some(true);
                 }
                 if let Some((o, rel)) = subject.split_once('#') {
-                    pending.push((o.into(), rel.into()))
+                    pending.push_back((o.into(), rel.into()))
+                } else if let Some(ref mut c) = collect {
+                    c.first
+                        .entry(subject.clone())
+                        .or_insert(c.miss - *remaining);
                 }
             }
             let kind = key.0.split_once(':').unwrap().0;
@@ -147,23 +331,25 @@ impl Engine {
                 .into_iter()
                 .flatten()
             {
+                *remaining = remaining.checked_sub(1)?;
                 if let Some(link) = parent {
                     for o in self
                         .edges
                         .get(&(key.0.clone(), link.clone()))
                         .into_iter()
-                        .flatten()
+                        .flat_map(|v| v.iter())
                     {
+                        *remaining = remaining.checked_sub(1)?;
                         if !o.contains('#') {
-                            pending.push((o.clone(), target.clone()))
+                            pending.push_back((o.clone(), target.clone()))
                         }
                     }
                 } else {
-                    pending.push((key.0.clone(), target.clone()))
+                    pending.push_back((key.0.clone(), target.clone()))
                 }
             }
         }
-        false
+        Some(false)
     }
     pub fn check(
         &self,
@@ -171,6 +357,27 @@ impl Engine {
         action: &str,
         resource: &str,
         attrs: &HashMap<String, String>,
+    ) -> Decision {
+        self.evaluate(principal, action, resource, attrs, None)
+    }
+    pub fn explain(
+        &self,
+        p: &str,
+        a: &str,
+        r: &str,
+        attrs: &HashMap<String, String>,
+    ) -> Explanation {
+        let mut rules = vec![];
+        let decision = self.evaluate(p, a, r, attrs, Some(&mut rules));
+        Explanation { decision, rules }
+    }
+    fn evaluate(
+        &self,
+        principal: &str,
+        action: &str,
+        resource: &str,
+        attrs: &HashMap<String, String>,
+        mut trace: Option<&mut Vec<RuleResult>>,
     ) -> Decision {
         let mut d = Decision {
             allowed: false,
@@ -182,6 +389,17 @@ impl Engine {
             d.error = Some("invalid request".into());
             return d;
         }
+        d.error = self.model.request(principal, action, resource, attrs);
+        if d.error.is_some() {
+            return d;
+        }
+        let exhausted = || Decision {
+            allowed: false,
+            permits: vec![],
+            forbids: vec![],
+            error: Some("evaluation limit".into()),
+        };
+        let mut remaining = self.limit.unwrap_or(usize::MAX);
         let value = |s: &String| match s.as_str() {
             "principal" => Some(principal.to_owned()),
             "resource" => Some(resource.to_owned()),
@@ -189,26 +407,73 @@ impl Engine {
             _ => Some(s.clone()),
         };
         let mut cache = HashMap::new();
-        for rule in &self.rules {
-            if rule.action != "*" && rule.action != action
-                || rule.kind != "*" && rule.kind != resource.split_once(':').unwrap().0
-            {
-                continue;
+        let kind = resource.split_once(':').unwrap().0;
+        let mut candidates = Vec::new();
+        for (a, k) in [(action, kind), (action, "*"), ("*", kind), ("*", "*")] {
+            if let Some(indices) = self.index.get(&(a.into(), k.into())) {
+                if candidates.len() + indices.len() > remaining {
+                    return exhausted();
+                }
+                candidates.extend_from_slice(indices);
             }
+        }
+        candidates.sort_unstable();
+        for idx in candidates {
+            if remaining == 0 {
+                return exhausted();
+            }
+            remaining -= 1;
+            let rule = &self.rules[idx];
             let mut matched = true;
+            let mut any = false;
+            let mut conditions = vec![];
             for t in &rule.tests {
-                matched &= match t {
-                    Test::Rel(r) => *cache
+                if remaining == 0 {
+                    return exhausted();
+                }
+                remaining -= 1;
+                if matches!(t, Test::Or) {
+                    any |= matched;
+                    matched = true;
+                    continue;
+                }
+                let pass = match t {
+                    Test::Or => unreachable!(),
+                    Test::Rel(r) => match *cache
                         .entry(r)
-                        .or_insert_with(|| self.related(principal, r, resource)),
-                    Test::Compare(a, eq, b) => match (value(a), value(b)) {
-                        (Some(x), Some(y)) => (x == y) == *eq,
+                        .or_insert_with(|| self.related(principal, r, resource, &mut remaining))
+                    {
+                        Some(v) => v,
+                        None => return exhausted(),
+                    },
+                    Test::Compare(a, op, b) => match (
+                        value(a),
+                        if matches!(op.as_str(), "in" | "notin") {
+                            Some(b.clone())
+                        } else {
+                            value(b)
+                        },
+                    ) {
+                        (Some(x), Some(y)) => schema::compare(&x, op, &y),
                         _ => {
                             d.error = Some("missing attribute".into());
                             false
                         }
                     },
+                };
+                if trace.is_some() {
+                    conditions.push(pass)
                 }
+                matched &= pass;
+            }
+            matched |= any;
+            if let Some(ref mut out) = trace {
+                out.push(RuleResult {
+                    id: rule.id.clone(),
+                    permit: rule.permit,
+                    matched,
+                    conditions,
+                })
             }
             if matched {
                 if rule.permit {

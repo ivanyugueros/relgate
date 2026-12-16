@@ -20,6 +20,36 @@ tupleLine  = entity ["#" relation] relation entity
 
 Entity, userset and dotted field names each form a single token. IDs, types and relation names are atoms. Both scopes use the scope production. Rule IDs must be unique across both effects. Malformed lines reject the entire snapshot with a 1-based line number. Compilation checks the policy first.
 
+## Typed policies
+
+For policies maintained by several people, start with [the typed example](examples/typed.rg). Declarations go before the first rule or derivation and use the same line tokenizer. The JSON v1 format and the original line format retain their existing semantics.
+
+```text
+schema user doc read edit
+tenant tenant
+limit 10000
+field context.level int
+field context.now time
+field resource.expires time
+field principal.role string
+relation group member user group#member
+relation doc viewer user group#member
+permit read_docs read doc when rel viewer and context.level >= 2
+forbid expired * doc when context.now >= resource.expires or principal.role in suspended,disabled
+```
+
+- `schema PRINCIPAL_TYPE RESOURCE_TYPE ACTION...` declares one type pair and a nonempty set of distinct action atoms. Compile separate snapshots for other pairs. Wildcard scopes stay within this schema. Requests outside the schema deny with `invalid request`.
+- `computed TYPE NAME` declares a typed relation with no direct subjects. It requires at least one derivation. Tuple loads and updates targeting it fail, and it cannot act as the parent link in a `from` clause.
+- `relation TYPE NAME SUBJECT...` declares the allowed direct subject types or usersets. The subject list is nonempty. For instance, `group#member` must refer to a declared relation. Tuples, relationship tests and derivations must reference declared relations. A parent link must allow only direct types and each must declare the target relation. Direct tuple types are checked at load and update. The compiler does not prove that every possible derivation is reachable.
+- `field PATH TYPE` declares a dotted attribute of type `string`, `bool`, `int` or `time`. Attribute maps still carry strings. Boolean values are exactly `true` or `false`. Integers and Unix timestamps in seconds are signed 64-bit canonical decimal strings. Leading zeros, plus signs and negative zero are invalid. Timestamps are supplied by the caller. All supplied declared values are checked before evaluation. Invalid values deny with `invalid attribute`. Unreferenced extra keys are ignored.
+- Equality requires like types. Ordered comparisons `<`, `<=`, `>`, `>=` require two integers or two timestamps. The right operand may be a compatible field or a literal. `in` and `notin` take a nonempty comma-separated list of literals with no spaces. String literals use atoms or entity tokens. The built-in principal and resource fields have their declared entity types.
+- `and` binds tighter than `or`. All tests in scoped rules are evaluated, even in an alternative branch. A missing operand still denies the request. Parentheses are unsupported.
+- `tenant KEY` requires trusted nonempty, equal `principal.KEY` and `resource.KEY` attributes before any rule can apply. Mismatch or absence returns `tenant mismatch`. Supply these attributes from authoritative data. Keep each tenant's relationship graph separate. Endpoint comparison alone cannot isolate intermediate groups.
+- `prepare OBJECT RELATION N` may appear once per object and relation before the body, with or without a schema. In typed mode the object must have the resource type and the relation must be declared. N is a canonical decimal integer from 1 to 1000000. At compilation and after each tuple update, traverse the relation with a separate budget of N units. Discard incomplete indexes and walk on demand. A completed index records the traversal cost to each first match and the full cost of a miss. Charge these costs against the request limit as for an ordinary traversal. Preparation never caches a final authorization decision. Bound the total number of declarations separately.
+- `limit N` may appear once before the body, even without a schema. N is a canonical decimal integer from 1 to 1000000000. Each scoped rule, test, OR separator, visited tuple, derivation and inspected parent link costs one unit. Identical relationship checks reuse results within a request. Traversal is breadth first in insertion order. Exhaustion denies with `evaluation limit` and clears matching IDs. No implicit budget applies without this declaration. Bound the number and size of inputs separately.
+
+The compiler indexes rules by action and resource type. Evaluation merges four exact and wildcard buckets in source order. The explanation API returns each completed scoped rule, its effect, whether it matched and the condition booleans in source order. On exhaustion the explanation may be partial. Only the final decision is authoritative.
+
 ## JSON snapshot
 
 An optional JSON snapshot packages policy and tuple data in one UTF-8 object. See [the schema](relgate.schema.json) and [worked example](examples/docs.json). Require exactly four keys.
@@ -46,9 +76,9 @@ Derivations apply only to objects of the stated type. Traverse each (object, rel
 
 ## Decisions
 
-Requests contain two entity IDs, one action atom and a flat string map. Invalid IDs or actions yield a denial with `invalid request` and no matching IDs. The principal and resource fields always resolve to the supplied IDs. Dotted names resolve by exact map key. Other right-hand tokens are literal strings. The words principal and resource are reserved field references. Comparisons use exact string equality without normalization or coercion.
+Requests contain two entity IDs, one action atom and a flat string map. Invalid IDs or actions yield a denial with `invalid request` and no matching IDs. The principal and resource fields always resolve to the supplied IDs. Dotted names resolve by exact map key. Other right-hand tokens are literal strings. The words principal and resource are reserved field references. Equality uses exact strings without normalization or coercion.
 
-Evaluate every rule whose action and resource type match or use a wildcard. An unconditional rule matches immediately. All tests of a conditional rule must pass. Separate permit rules express alternatives. Every scoped comparison is checked even when an earlier test failed. A missing operand fails that test and sets the request error to `missing attribute`.
+Evaluate every rule whose action and resource type match or use a wildcard. An unconditional rule matches immediately. In a conjunction all tests must pass. Typed rules can also use disjunctions. Separate permit rules express alternatives. Every scoped comparison is checked even when an earlier test failed. A missing operand fails that test and sets the request error to `missing attribute`.
 
 Report all matching permit and forbid IDs in source order within each list. Allow only when there is no error, at least one permit matches and no forbid matches. Otherwise deny. Successful evaluation represents absence of error as Rust None, Go empty string or JVM null.
 
