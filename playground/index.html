@@ -1,71 +1,80 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Relgate · Policy playground</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#f3f5f2;color:#182f2c;font:15px system-ui}
-main{width:min(1200px,94%);margin:32px auto}header,.row,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-header{justify-content:space-between}h1{font-size:clamp(23px,3vw,34px);letter-spacing:-1px;margin:0}h2{font-size:17px;margin:0 0 14px}
-small{color:#49685e}nav{margin:24px 0 18px}button,input{font:inherit;border:1px solid #c9d5cf;border-radius:7px;background:white;padding:9px 12px;color:inherit}
-button{cursor:pointer}button:hover{border-color:#20866c}button.primary{background:#14584a;color:white;font-weight:600;width:100%;margin-top:14px;padding:13px}
-button:disabled{opacity:.55}section{display:grid;grid-template-columns:1.55fr 1fr;gap:18px}
-article{padding:21px;border-radius:14px;background:white;border:1px solid #dfe6e2;margin-bottom:16px}
-textarea,pre{font:13px/1.6 ui-monospace,monospace;white-space:pre;overflow:auto}
-textarea{width:100%;resize:vertical;border-radius:8px;padding:14px;color:#dcf7ed;background:#16332f;border:none;tab-size:2}
-label{display:block;font-size:13px;font-weight:600;flex:1;min-width:120px}input{display:block;width:100%;margin:5px 0 12px;font:14px monospace}
-#attrs{background:#eef4f1;color:#172e29;margin-top:5px}#status{font-size:24px;font-weight:700}
-[data-ok="true"]{color:#13705b}[data-ok="false"]{color:#a93528}
-#detail{white-space:pre-wrap;overflow-wrap:anywhere;min-height:42px}
-@media(max-width:850px){section{grid-template-columns:1fr}main{margin:20px auto}article{padding:14px}}
+<style>@@TOKENS@@
+*{box-sizing:border-box}
+body{margin:0;background:var(--ground);color:var(--ink);font:15px/1.5 var(--font-sans)}
+main{max-width:1200px;margin:auto;padding:20px 24px}
+header,nav,.row,.top,.brand,.verdict{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,.top{justify-content:space-between}
+header{border-bottom:4px solid var(--yellow);padding-bottom:16px}
+.brand{font-size:26px;font-weight:bold;letter-spacing:-1.3px}.brand img{width:42px}
+h1,h2,p{margin:0}h1{font-size:18px;font-weight:400;letter-spacing:-.4px;border-left:1px solid var(--line);padding-left:12px}
+h2{font-size:18px;letter-spacing:-.6px}
+nav{margin:20px 0;gap:8px}nav #reset{margin-left:auto}
+small,summary{font-size:13px;color:var(--ink-soft)}
+button,input,textarea,select{font:14px var(--font-sans);background:var(--ground);color:var(--ink);border:1px solid var(--line-strong);border-radius:4px;padding:9px 12px}
+button,summary,select{cursor:pointer;font-weight:bold}
+button:hover,button[aria-pressed=true]{background:var(--ink);color:var(--ground)}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+section{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px}
+section>div{min-width:0}article{padding:18px;border:1px solid var(--line);border-radius:6px;margin-bottom:16px}
+.top{margin-bottom:14px}.top button,select{font-size:13px;padding:6px 9px}
+label{display:block;font-size:13px;font-weight:bold;flex:1;min-width:90px}
+input,textarea,pre,code,.edge{font:14px/22px var(--font-mono)}
+input,textarea{width:100%;margin-top:5px;display:block;padding:7px 9px}
+pre{margin:0;overflow:auto}textarea{resize:vertical;white-space:pre;tab-size:4}
+.request{background:var(--yellow);color:var(--on-yellow);border-color:transparent;--focus:var(--on-yellow)}
+.request input,.request textarea{color:#151515;background:white;border-color:#151515}
+.request label{margin-bottom:10px}
+.primary{width:100%;background:#151515;color:white;padding:12px;border-color:#151515}
+.primary:hover{background:#373737;color:white}
+.editor{position:relative;background:var(--surface);border-radius:4px}
+.editor pre,.editor textarea{padding:10px;border:0;margin:0;white-space:pre}
+.editor pre{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.editor textarea{position:relative;color:transparent;caret-color:var(--ink);background:transparent}
+.editor textarea::selection{background:rgba(134,126,60,.32)}
+.kw{font-weight:bold}.field{color:var(--syntax-field)}.rel{text-decoration:underline}.comment{color:var(--syntax-comment)}.lit{color:var(--syntax-constant)}
+[hidden]{display:none!important}
+.verdict{padding:12px 16px;font-size:21px;font-weight:bold;border-radius:4px;background:var(--surface);margin-bottom:12px}
+.verdict[data-ok=true]{background:var(--allow);color:var(--on-yellow)}
+.verdict[data-ok=false]{background:var(--deny);color:var(--on-deny)}
+.verdict[data-ok=error]{color:var(--error)}
+.verdict[data-ok=true]:before,.verdict[data-ok=false]:before{content:"";width:24px;height:24px;background:currentColor;mask:var(--symbol) center/contain no-repeat}
+.verdict[data-ok=true]{--symbol:url(@@ALLOW@@)}.verdict[data-ok=false]{--symbol:url(@@DENY@@)}
+#detail{font-size:13px;white-space:pre;overflow:auto;margin:8px 0 16px}
+table{width:100%;text-align:left}td input{min-width:135px}details{margin-top:12px}#graph{overflow:auto}.edge{display:flex;align-items:center;gap:0;min-width:max-content;margin:12px 0}
+.edge b{padding:6px 10px;border:1px solid;border-radius:4px}
+.edge span{min-width:105px;text-align:center;border-bottom:2px solid;position:relative;margin:0 3px;padding:0 8px;font-size:13px;transform:translateY(-10px)}
+.edge span:after{content:"";position:absolute;right:0;bottom:-5px;width:7px;height:7px;border-top:2px solid;border-right:2px solid;transform:rotate(45deg)}
+@media(prefers-reduced-motion:no-preference){.play .edge span:before{content:"";position:absolute;background:var(--ink);border-radius:50%;bottom:-5px;width:8px;height:8px;animation:travel .4s ease-in-out forwards}@keyframes travel{from{left:0}to{left:95%}}}
+@media(forced-colors:active){.editor pre{display:none}.editor textarea{color:CanvasText}}
+@media(max-width:850px){section{grid-template-columns:minmax(0,1fr);gap:0}main{padding:16px}article{padding:12px}.row{display:block}nav #reset{margin-left:0}}
 </style></head>
 <body><main>
-<header><h1>Relgate <span style="font-weight:400">/ Policy playground</span></h1><small>Local evaluation · Go WebAssembly</small></header>
-<nav>Try a request <button data-case="inherited">Inherited access</button><button data-case="blocked">Explicit block</button><button data-case="expired">Expired document</button><button id="reset">Reset example</button></nav>
-<section><div><article><h2><label for="policy">Policy · typed.rg</label></h2>
-<textarea id="policy" spellcheck="false" rows="19">@@POLICY@@</textarea></article>
-<article><h2><label for="tuples">Relationship tuples</label></h2>
-<textarea id="tuples" spellcheck="false" rows="6">@@TUPLES@@</textarea></article></div>
-<div><article><h2>Request</h2><div class="row"><label>Principal<input id="principal" value="user:1042"></label>
+<header><div class="brand"><img alt="" src="@@LOGO@@">Relgate<h1>Policy playground</h1></div>
+<div class="row"><small>Offline · Go WebAssembly</small><button id="theme" aria-pressed="false">Night mode</button></div></header>
+<nav aria-label="Example requests"><button data-case="inherited">Inherited access · Allow</button><button data-case="blocked">Explicit block · Deny</button><button data-case="expired">Expired document · Deny</button><button id="reset">Reset example</button></nav>
+<section><div><article><div class="top"><h2><label class="heading" for="policy">Policy</label></h2><small id="source">typed.rg</small></div>
+<div class="editor"><pre id="highlight" aria-hidden="true"></pre><textarea id="policy" spellcheck="false" wrap="off" rows="21">@@POLICY@@</textarea></div></article>
+<article id="tuplePanel"><div class="top"><h2><label class="heading" for="tuples">Relationship tuples</label></h2><button id="replay">Replay relationships</button></div>
+<textarea id="tuples" aria-label="Subject, relation and object per row" spellcheck="false" wrap="off" rows="5">@@TUPLES@@</textarea>
+<details><summary>Edit tuple table</summary>
+<div style="overflow:auto"><table><thead><tr><th>Subject</th><th>Relation</th><th>Object</th></tr></thead><tbody id="rows"></tbody></table></div>
+<button id="add">Add tuple</button></details>
+<div id="graph" tabindex="0" aria-label="Direct relationship graph"></div>
+<small>Direct relationships in the snapshot. A relationship alone does not determine access.</small></article></div>
+<div><article class="request"><div class="top"><h2>Request</h2></div>
+<div class="row"><label>Principal<input id="principal" value="user:1042"></label>
 <label>Action<input id="action" value="read"></label></div>
 <label>Resource<input id="resource" value="doc:plan"></label>
-<label>Attributes · one key=value per line<textarea rows="8" id="attrs" spellcheck="false"></textarea></label>
+<label>Attributes · one key=value per line<textarea rows="7" id="attrs" spellcheck="false"></textarea></label>
 <button class="primary" id="check" disabled>Loading engine…</button></article>
-<article aria-live="polite"><h2>Decision</h2><div id="status">Loading</div><pre id="detail"></pre>
-<small>Conditions appear in source order. A matching forbid overrides every permit.</small></article></div></section>
+<article aria-live="polite"><div class="top"><h2>Decision</h2></div><div class="verdict" id="status">Loading</div>
+<h2>Rule trace</h2><pre id="detail"></pre>
+<small>A matching forbid overrides every permit. Share traces only with authorized policy readers.</small></article></div></section>
 <details><summary>Licenses</summary><pre>@@LICENSE@@
-@@GO_LICENSE@@</pre></details>
+@@GO_LICENSE@@
+@@FONT_LICENSE@@</pre></details>
 </main><script>@@RUNTIME@@</script>
-<script>
-const el=id=>document.getElementById(id);
-function evaluate(){
- if (!window.relgate) return;
- try{
-  const attrs=Object.create(null);
-  for(const line of el('attrs').value.split('\n').filter(Boolean)){
-   const k=line.indexOf('='), name=line.slice(0,k);
-   if(k<1||Object.hasOwn(attrs,name))throw Error('Use one unique key=value per line.');
-   attrs[name]=line.slice(k+1);
-  }
-  const d=window.relgate(...['policy','tuples','principal','action','resource'].map(k=>el(k).value),JSON.stringify(attrs));
-  if(d.error)throw Error(d.error);
-  el('status').textContent=d.Allowed?'Allow':'Deny';
-  el('status').dataset.ok=String(d.Allowed);
-  const rows=(d.Rules||[]).map(r=>(r.Matched?'✓ ':'– ')+r.Effect+' '+r.ID+'\n  '+(r.Conditions||[]).map(x=>x?'pass':'fail').join(' · '));
-  el('detail').textContent=[d.Error,...rows].filter(Boolean).join('\n\n')||'No matching scope.';
- }catch(e){el('status').textContent='Invalid input';el('status').dataset.ok='false';el('detail').textContent=e.message}
-}
-function preset(key){
- el('principal').value=key==='blocked'?'user:2087':'user:1042';
- el('resource').value='doc:plan';el('action').value='read';
- el('attrs').value=['principal.tenant=acme','resource.tenant=acme','principal.role=owner','context.level=3','context.mfa=true','context.now='+(key==='expired'?200:100),'resource.expires=200'].join('\n');
- evaluate();
-}
-document.querySelectorAll('[data-case]').forEach(b=>b.onclick=()=>preset(b.dataset.case));
-el('reset').onclick=()=>{for(const k of ['policy','tuples'])el(k).value=el(k).defaultValue;preset('inherited')};
-el('check').onclick=evaluate;
-document.addEventListener('input',()=>{el('status').textContent='Run to update';el('status').removeAttribute('data-ok');el('detail').textContent=''});
-preset('inherited');
-const go=new Go();
-WebAssembly.instantiate(Uint8Array.from(atob('@@WASM@@'),c=>c.charCodeAt(0)),go.importObject).then(({instance})=>{
- go.run(instance);el('check').disabled=false;el('check').textContent='Evaluate request';evaluate()
-}).catch(e=>el('status').textContent=e.message);
-</script></body></html>
+<script>@@SCRIPT@@</script></body></html>
