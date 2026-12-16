@@ -13,3 +13,6 @@ type doc
     define parent: [folder]
     define viewer: [user] or editor or viewer from parent
     define read: viewer
+    define blocked: [user]
+    define review: viewer and editor
+    define download: viewer but not blocked

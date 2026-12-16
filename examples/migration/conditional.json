@@ -1,0 +1,7 @@
+{"tuple_keys":[
+  {"user":"user:*","relation":"public","object":"doc:one"},
+  {"user":"user:2087","relation":"blocked","object":"doc:one"},
+  {"user":"user:2087","relation":"reader","object":"doc:two","condition":{"name":"verified"}},
+  {"user":"user:1042","relation":"member","object":"team:review"},
+  {"user":"team:review#member","relation":"reader","object":"doc:two"}
+]}

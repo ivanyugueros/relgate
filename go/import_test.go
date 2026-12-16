@@ -64,3 +64,32 @@ func TestCedarProjection(t *testing.T) {
 		t.Fatal(d)
 	}
 }
+
+func TestTerminalSetAlgebra(t *testing.T) {
+	input := "model\nschema 1.1\ntype user\ntype doc\nrelations\ndefine viewer: [user]\ndefine active: [user]\ndefine blocked: [user]\ndefine download: viewer and active\ndefine read: viewer but not blocked"
+	p, err := ImportModel(input, "user", "doc")
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, err := Compile(p, "user:a viewer doc:d")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := NewStore(e)
+	check := func(read, download bool) {
+		if s.Snapshot().Check("user:a", "read", "doc:d", nil).Allowed != read || s.Snapshot().Check("user:a", "download", "doc:d", nil).Allowed != download {
+			t.Fatal("incorrect set operation")
+		}
+	}
+	check(true, false)
+	if err := s.Update("", "user:a active doc:d\nuser:a blocked doc:d"); err != nil {
+		t.Fatal(err)
+	}
+	check(false, true)
+	if err := s.Update("", "user:a read doc:d"); err == nil {
+		t.Fatal("direct grant to terminal action")
+	}
+	if out, err := ImportModel(input+"\ndefine nested: read", "user", "doc"); err == nil || out != "" {
+		t.Fatal("unsupported composition")
+	}
+}

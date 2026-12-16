@@ -1,0 +1,15 @@
+model
+  schema 1.1
+type user
+type team
+  relations
+    define member: [user]
+type doc
+  relations
+    define public: [user:*]
+    define reader: [user with verified, team#member]
+    define blocked: [user]
+    define read: (reader or public) but not blocked
+condition verified(mfa: bool) {
+  mfa == true
+}

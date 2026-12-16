@@ -12,7 +12,7 @@ var modelName = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_]*$`)
 
 // ImportModel converts one principal/object projection of a validated OpenFGA
 // 1.1 model. Each relation of the selected object becomes a check action.
-// Only positive userset rewrites and direct tuple restrictions are supported.
+// Intersections and differences of named relations may be terminal actions.
 func ImportModel(source, principal, resource string) (string, error) {
 	var lines []string
 	for _, line := range strings.Split(source, "\n") {
@@ -27,9 +27,10 @@ func ImportModel(source, principal, resource string) (string, error) {
 	required := map[string]bool{}
 	var decl, derive, rules strings.Builder
 	var actions []string
+	terminals := map[string]bool{}
 	var typ string
 	section := false
-	for _, line := range lines[2:] {
+	for i, line := range lines[2:] {
 		if m := modelType.FindStringSubmatch(line); m != nil {
 			typ = m[1]
 			if types[typ] {
@@ -45,11 +46,38 @@ func ImportModel(source, principal, resource string) (string, error) {
 		}
 		m := definition.FindStringSubmatch(line)
 		if !section || m == nil {
-			return "", fmt.Errorf("unsupported OpenFGA declaration %q", line)
+			return "", fmt.Errorf("unsupported OpenFGA declaration %q at statement %d", line, i+3)
 		}
 		name := m[1]
 		if typ == resource {
 			actions = append(actions, name)
+			if strings.Contains(m[2], " and ") || strings.Contains(m[2], " but not ") {
+				// Terminal actions can be lowered to scoped rules. No declared relation
+				// remains for direct writes or other rewrites to reference.
+				fail := func() (string, error) { return "", fmt.Errorf("unsupported terminal expression at statement %d", i+3) }
+				if terminals[name] || strings.Contains(m[2], " or ") {
+					return fail()
+				}
+				terminals[name] = true
+				base, excluded, difference := strings.Cut(m[2], " but not ")
+				seen := map[string]bool{}
+				var checks []string
+				for _, v := range strings.Split(base, " and ") {
+					if !modelName.MatchString(v) || seen[v] {
+						return fail()
+					}
+					seen[v] = true
+					checks = append(checks, "rel "+v)
+				}
+				fmt.Fprintf(&rules, "permit check_%s %s %s when %s\n", name, name, typ, strings.Join(checks, " and "))
+				if difference {
+					if !modelName.MatchString(excluded) || len(checks) != 1 {
+						return fail()
+					}
+					fmt.Fprintf(&rules, "forbid exclude_%s %s %s when rel %s\n", name, name, typ, excluded)
+				}
+				continue
+			}
 			fmt.Fprintf(&rules, "permit check_%s %s %s when rel %s\n", name, name, typ, name)
 		}
 		direct := false
@@ -86,6 +114,13 @@ func ImportModel(source, principal, resource string) (string, error) {
 		if !types[t] {
 			return "", fmt.Errorf("unknown subject type %s", t)
 		}
+	}
+	used := map[string]bool{}
+	for _, a := range actions {
+		if used[a] {
+			return "", fmt.Errorf("duplicate action %s", a)
+		}
+		used[a] = true
 	}
 	out := fmt.Sprintf("schema %s %s %s\n", principal, resource, strings.Join(actions, " ")) + decl.String() + derive.String() + rules.String()
 	if _, err := Compile(out, ""); err != nil {

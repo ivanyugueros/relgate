@@ -4,5 +4,6 @@
   {"user":"group:all#member","relation":"viewer","object":"folder:work"},
   {"user":"folder:work","relation":"parent","object":"doc:one"},
   {"user":"user:2087","relation":"editor","object":"doc:one"},
-  {"user":"user:3091","relation":"viewer","object":"doc:two"}
+  {"user":"user:3091","relation":"viewer","object":"doc:two"},
+  {"user":"user:2087","relation":"blocked","object":"doc:one"}
 ]}
