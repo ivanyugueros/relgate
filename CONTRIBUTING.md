@@ -12,11 +12,11 @@ Format Rust with cargo fmt and Go with gofmt. Explain compatibility, resource co
 
 Start each change from updated `main` on a short-lived branch with a descriptive name. Open a pull request directly into `main`. Wait for the `verify` job, review the diff, merge and remove the branch. Keep `main` deployable. Revert through another pull request if a regression escapes verification. [Delivery and rollout](deploy/README.md) run from the merged commit.
 
-### Required reviews
+### Merge requirements
 
-Obtain one independent approving review from a maintainer with write access on the latest changes. Resolve review threads and pass the GitHub Actions `verify` check on an up-to-date branch. Authors cannot approve their own PRs.
+The maintainer can merge their own PR without approval. Resolve review threads and pass the GitHub Actions `verify` check on an up-to-date branch. Reviews are optional.
 
-An administrator can activate the [main ruleset](.github/main-ruleset.json) once with the following commands. The file alone does not enforce protection. Check the effective rules first to avoid creating a duplicate. There are no bypass actors. An owner who authors changes will need another maintainer to review them.
+An administrator can activate the [main ruleset](.github/main-ruleset.json) once with the following commands. The file alone does not enforce protection. Check the effective rules first to avoid creating a duplicate. There are no bypass actors.
 
 ```sh
 gh api repos/ivanyugueros/relgate/rules/branches/main
