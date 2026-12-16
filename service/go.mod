@@ -4,7 +4,7 @@ go 1.26.12
 
 require (
 	github.com/ivanyugueros/relgate/go v0.0.0
-	github.com/lib/pq v1.10.9
+	github.com/lib/pq v1.12.3
 	go.opentelemetry.io/otel v1.48.0
 	go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp v1.47.0
 	go.opentelemetry.io/otel/sdk v1.48.0
