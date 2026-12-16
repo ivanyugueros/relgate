@@ -47,7 +47,7 @@ def chart(name, title, subtitle, panels):
         '<path d="M-2 2L2-2M0 8L8 0M6 10L10 6" stroke="#262626" stroke-width="2"/>'
         '</pattern></defs>',
         '<style>@media (prefers-reduced-motion: no-preference) {'
-        '.bar {transform-box: fill-box; transform-origin: center bottom; animation: rise .75s ease-out}'
+        '.bars {transform-origin: 0 0; animation: rise 1s ease-out backwards}'
         '@keyframes rise {from {transform: scaleY(0)} to {transform: scaleY(1)}}}</style>',
     ])
     for i, key in enumerate(dict.fromkeys(key for _, _, bars in panels for _, key, _ in bars)):
@@ -67,6 +67,13 @@ def chart(name, title, subtitle, panels):
             color = "#777" if k == 0 else "#deded9"
             svg.append(f'<path d="M88 {y}H854" stroke="{color}"/>')
 
+        svg.append(f'<path d="M88 {base}V{top}m-5 6 5-6 5 6" fill="none" '
+                   'stroke="#161616" stroke-width="1.5"/>')
+        # Anchor the animation at the zero line in the panel's own coordinates.
+        delay = (len(panels) - 1 - i) * 400
+        svg.append(f'<g transform="translate(0 {base})">'
+                   f'<g class="bars" style="animation-delay:{delay}ms">')
+        labels = []
         for j, (caption, key, value) in enumerate(bars):
             if not 0 <= value <= maximum:
                 raise ValueError(f"{value} outside chart scale")
@@ -76,12 +83,14 @@ def chart(name, title, subtitle, panels):
                 center = 88 + (2 * (j // 2) + 1) * slot
             x = center + {"On demand": -39, "Prepared": 39}.get(key, 0)
             h = 134 * float(value) / maximum
-            svg.append(f'<rect class="bar" x="{x-30:.2f}" y="{base-h:.4f}" width="60" '
+            svg.append(f'<rect class="bar" x="{x-30:.2f}" y="{-h:.4f}" width="60" '
                        f'height="{h:.4f}" fill="{COLORS[key]}"/>')
-            svg.append(label(f"{x:.2f}", f"{base-h-7:.2f}", f"{value:.3f}", 14,
-                             anchor="middle", weight=700))
+            labels.append(label(f"{x:.2f}", f"{base-h-7:.2f}", f"{value:.3f}", 14,
+                                anchor="middle", weight=700))
             if key != "Prepared":
-                svg.append(label(f"{center:.2f}", base+22, caption, 15, anchor="middle", weight=700))
+                labels.append(label(f"{center:.2f}", base+22, caption, 15, anchor="middle", weight=700))
+        svg.append('</g></g>')
+        svg.extend(labels)
     svg.append('</g>\n</svg>')
     (ASSETS / f"{name}.svg").write_text("\n".join(svg)+"\n", encoding="utf-8")
 
