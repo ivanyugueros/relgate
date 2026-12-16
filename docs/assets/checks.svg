@@ -1,104 +1,114 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="880" height="467" viewBox="0 0 880 467" role="img" aria-labelledby="title desc">
 <title id="title">Authorization checks</title>
 <desc id="desc">Median of nine batch means per check. Logarithmic scale in microseconds. Lower is faster.</desc>
-<rect width="880" height="467" rx="18" fill="#0d1d32"/>
+<rect width="880" height="467" fill="#fff"/>
+<path fill="#ffda00" d="M470 0H880V47H692L671 26H496Z"/>
+<path d="M494 0L511 17H623L646 40H667M518 0L527 9H629L652 32H657" stroke="#fff" stroke-width="3" fill="none"/>
+<path d="M543 0L567 24H613L643 54H684" stroke="#181818" stroke-width="2" fill="none"/>
+<circle cx="688" cy="54" r="4" stroke="#181818" stroke-width="2" fill="#fff"/>
+<path d="M24 76H856" stroke="#ddd"/>
 <g font-family="DejaVu Sans, sans-serif">
-<text x="24" y="37" text-anchor="start" font-size="23" font-weight="700" fill="#f3f8ff">Authorization checks</text>
-<text x="24" y="64" text-anchor="start" font-size="15" font-weight="400" fill="#bdd0e3">Median of nine batch means per check</text>
-<text x="854" y="36" text-anchor="end" font-size="15" font-weight="700" fill="#60edc8">Lower is faster</text>
-<text x="854" y="64" text-anchor="end" font-size="15" font-weight="400" fill="#bdd0e3">µs · log scale</text>
-<rect x="12" y="131" width="856" height="38" rx="6" fill="#162b43"/>
-<text x="24" y="155" text-anchor="start" font-size="16" font-weight="700" fill="#7ec2ff">Relgate Rust</text>
-<text x="24" y="195" text-anchor="start" font-size="16" font-weight="700" fill="#7ec2ff">Relgate Go</text>
-<rect x="12" y="211" width="856" height="38" rx="6" fill="#162b43"/>
-<text x="24" y="235" text-anchor="start" font-size="16" font-weight="700" fill="#7ec2ff">Relgate JVM</text>
-<text x="24" y="275" text-anchor="start" font-size="16" font-weight="700" fill="#60edc8">Prepared Rust</text>
-<rect x="12" y="291" width="856" height="38" rx="6" fill="#162b43"/>
-<text x="24" y="315" text-anchor="start" font-size="16" font-weight="700" fill="#60edc8">Prepared Go</text>
-<text x="24" y="355" text-anchor="start" font-size="16" font-weight="700" fill="#60edc8">Prepared JVM</text>
-<rect x="12" y="371" width="856" height="38" rx="6" fill="#162b43"/>
-<text x="24" y="395" text-anchor="start" font-size="16" font-weight="700" fill="#ffc583">Cedar</text>
-<text x="24" y="435" text-anchor="start" font-size="16" font-weight="700" fill="#ffc583">OpenFGA</text>
-<text x="186" y="99" text-anchor="start" font-size="17" font-weight="700" fill="#f3f8ff">Direct</text>
-<text x="186" y="122" text-anchor="middle" font-size="12" font-weight="400" fill="#bdd0e3">0.1</text>
-<path d="M186 130V449" stroke="#39506a"/>
-<text x="217" y="122" text-anchor="middle" font-size="12" font-weight="400" fill="#bdd0e3">1</text>
-<path d="M217 130V449" stroke="#39506a"/>
-<text x="248" y="122" text-anchor="middle" font-size="12" font-weight="400" fill="#bdd0e3">10</text>
-<path d="M248 130V449" stroke="#39506a"/>
-<text x="279" y="122" text-anchor="middle" font-size="12" font-weight="400" fill="#bdd0e3">100</text>
-<path d="M279 130V449" stroke="#39506a"/>
-<text x="310" y="122" text-anchor="middle" font-size="12" font-weight="400" fill="#bdd0e3">1k</text>
-<path d="M310 130V449" stroke="#39506a"/>
-<circle cx="209.92" cy="150" r="6" fill="#7ec2ff"/>
-<text x="393" y="155" text-anchor="end" font-size="16" font-weight="400" fill="#f3f8ff">0.591</text>
-<circle cx="202.27" cy="190" r="6" fill="#7ec2ff"/>
-<text x="393" y="195" text-anchor="end" font-size="16" font-weight="400" fill="#f3f8ff">0.335</text>
-<circle cx="204.71" cy="230" r="6" fill="#7ec2ff"/>
-<text x="393" y="235" text-anchor="end" font-size="16" font-weight="400" fill="#f3f8ff">0.401</text>
-<circle cx="205.91" cy="270" r="6" fill="#60edc8"/>
-<text x="393" y="275" text-anchor="end" font-size="16" font-weight="400" fill="#f3f8ff">0.439</text>
-<circle cx="199.19" cy="310" r="6" fill="#60edc8"/>
-<text x="393" y="315" text-anchor="end" font-size="16" font-weight="400" fill="#f3f8ff">0.266</text>
-<circle cx="202.79" cy="350" r="6" fill="#60edc8"/>
-<text x="393" y="355" text-anchor="end" font-size="16" font-weight="400" fill="#f3f8ff">0.348</text>
-<circle cx="222.70" cy="390" r="6" fill="#ffc583"/>
-<text x="393" y="395" text-anchor="end" font-size="16" font-weight="400" fill="#f3f8ff">1.527</text>
-<circle cx="252.55" cy="430" r="6" fill="#ffc583"/>
-<text x="393" y="435" text-anchor="end" font-size="16" font-weight="400" fill="#f3f8ff">14.024</text>
-<text x="416" y="99" text-anchor="start" font-size="17" font-weight="700" fill="#f3f8ff">One group</text>
-<text x="416" y="122" text-anchor="middle" font-size="12" font-weight="400" fill="#bdd0e3">0.1</text>
-<path d="M416 130V449" stroke="#39506a"/>
-<text x="447" y="122" text-anchor="middle" font-size="12" font-weight="400" fill="#bdd0e3">1</text>
-<path d="M447 130V449" stroke="#39506a"/>
-<text x="478" y="122" text-anchor="middle" font-size="12" font-weight="400" fill="#bdd0e3">10</text>
-<path d="M478 130V449" stroke="#39506a"/>
-<text x="509" y="122" text-anchor="middle" font-size="12" font-weight="400" fill="#bdd0e3">100</text>
-<path d="M509 130V449" stroke="#39506a"/>
-<text x="540" y="122" text-anchor="middle" font-size="12" font-weight="400" fill="#bdd0e3">1k</text>
-<path d="M540 130V449" stroke="#39506a"/>
-<circle cx="444.39" cy="150" r="6" fill="#7ec2ff"/>
-<text x="623" y="155" text-anchor="end" font-size="16" font-weight="400" fill="#f3f8ff">0.824</text>
-<circle cx="436.40" cy="190" r="6" fill="#7ec2ff"/>
-<text x="623" y="195" text-anchor="end" font-size="16" font-weight="400" fill="#f3f8ff">0.455</text>
-<circle cx="436.20" cy="230" r="6" fill="#7ec2ff"/>
-<text x="623" y="235" text-anchor="end" font-size="16" font-weight="400" fill="#f3f8ff">0.448</text>
-<circle cx="434.15" cy="270" r="6" fill="#60edc8"/>
-<text x="623" y="275" text-anchor="end" font-size="16" font-weight="400" fill="#f3f8ff">0.385</text>
-<circle cx="431.63" cy="310" r="6" fill="#60edc8"/>
-<text x="623" y="315" text-anchor="end" font-size="16" font-weight="400" fill="#f3f8ff">0.319</text>
-<circle cx="432.80" cy="350" r="6" fill="#60edc8"/>
-<text x="623" y="355" text-anchor="end" font-size="16" font-weight="400" fill="#f3f8ff">0.348</text>
-<circle cx="454.62" cy="390" r="6" fill="#ffc583"/>
-<text x="623" y="395" text-anchor="end" font-size="16" font-weight="400" fill="#f3f8ff">1.761</text>
-<circle cx="494.21" cy="430" r="6" fill="#ffc583"/>
-<text x="623" y="435" text-anchor="end" font-size="16" font-weight="400" fill="#f3f8ff">33.333</text>
-<text x="646" y="99" text-anchor="start" font-size="17" font-weight="700" fill="#f3f8ff">50 groups</text>
-<text x="646" y="122" text-anchor="middle" font-size="12" font-weight="400" fill="#bdd0e3">0.1</text>
-<path d="M646 130V449" stroke="#39506a"/>
-<text x="677" y="122" text-anchor="middle" font-size="12" font-weight="400" fill="#bdd0e3">1</text>
-<path d="M677 130V449" stroke="#39506a"/>
-<text x="708" y="122" text-anchor="middle" font-size="12" font-weight="400" fill="#bdd0e3">10</text>
-<path d="M708 130V449" stroke="#39506a"/>
-<text x="739" y="122" text-anchor="middle" font-size="12" font-weight="400" fill="#bdd0e3">100</text>
-<path d="M739 130V449" stroke="#39506a"/>
-<text x="770" y="122" text-anchor="middle" font-size="12" font-weight="400" fill="#bdd0e3">1k</text>
-<path d="M770 130V449" stroke="#39506a"/>
-<circle cx="715.53" cy="150" r="6" fill="#7ec2ff"/>
-<text x="853" y="155" text-anchor="end" font-size="16" font-weight="400" fill="#f3f8ff">17.495</text>
-<circle cx="705.69" cy="190" r="6" fill="#7ec2ff"/>
-<text x="853" y="195" text-anchor="end" font-size="16" font-weight="400" fill="#f3f8ff">8.425</text>
-<circle cx="696.89" cy="230" r="6" fill="#7ec2ff"/>
-<text x="853" y="235" text-anchor="end" font-size="16" font-weight="400" fill="#f3f8ff">4.382</text>
-<circle cx="662.60" cy="270" r="6" fill="#60edc8"/>
-<text x="853" y="275" text-anchor="end" font-size="16" font-weight="400" fill="#f3f8ff">0.343</text>
-<circle cx="657.33" cy="310" r="6" fill="#60edc8"/>
-<text x="853" y="315" text-anchor="end" font-size="16" font-weight="400" fill="#f3f8ff">0.232</text>
-<circle cx="663.77" cy="350" r="6" fill="#60edc8"/>
-<text x="853" y="355" text-anchor="end" font-size="16" font-weight="400" fill="#f3f8ff">0.374</text>
-<circle cx="683.95" cy="390" r="6" fill="#ffc583"/>
-<text x="853" y="395" text-anchor="end" font-size="16" font-weight="400" fill="#f3f8ff">1.676</text>
-<circle cx="763.59" cy="430" r="6" fill="#ffc583"/>
-<text x="853" y="435" text-anchor="end" font-size="16" font-weight="400" fill="#f3f8ff">621.217</text>
+<text x="24" y="37" text-anchor="start" font-size="23" font-weight="700" fill="#161616">Authorization checks</text>
+<text x="24" y="64" text-anchor="start" font-size="15" font-weight="400" fill="#515151">Median of nine batch means per check</text>
+<text x="854" y="36" text-anchor="end" font-size="15" font-weight="700" fill="#161616">Lower is faster</text>
+<text x="854" y="64" text-anchor="end" font-size="15" font-weight="400" fill="#515151">µs · log scale</text>
+<rect x="12" y="131" width="856" height="38" fill="#f4f4f2"/>
+<text x="24" y="155" text-anchor="start" font-size="16" font-weight="700" fill="#161616">Relgate Rust</text>
+<text x="24" y="195" text-anchor="start" font-size="16" font-weight="700" fill="#161616">Relgate Go</text>
+<rect x="12" y="211" width="856" height="38" fill="#f4f4f2"/>
+<text x="24" y="235" text-anchor="start" font-size="16" font-weight="700" fill="#161616">Relgate JVM</text>
+<rect x="12" y="251" width="856" height="38" fill="#fff8c9"/>
+<rect x="12" y="251" width="6" height="38" fill="#ffda00"/>
+<text x="24" y="275" text-anchor="start" font-size="16" font-weight="700" fill="#161616">Prepared Rust</text>
+<rect x="12" y="291" width="856" height="38" fill="#fff8c9"/>
+<rect x="12" y="291" width="6" height="38" fill="#ffda00"/>
+<text x="24" y="315" text-anchor="start" font-size="16" font-weight="700" fill="#161616">Prepared Go</text>
+<rect x="12" y="331" width="856" height="38" fill="#fff8c9"/>
+<rect x="12" y="331" width="6" height="38" fill="#ffda00"/>
+<text x="24" y="355" text-anchor="start" font-size="16" font-weight="700" fill="#161616">Prepared JVM</text>
+<rect x="12" y="371" width="856" height="38" fill="#f4f4f2"/>
+<text x="24" y="395" text-anchor="start" font-size="16" font-weight="700" fill="#161616">Cedar</text>
+<text x="24" y="435" text-anchor="start" font-size="16" font-weight="700" fill="#161616">OpenFGA</text>
+<text x="186" y="99" text-anchor="start" font-size="17" font-weight="700" fill="#161616">Direct</text>
+<text x="186" y="122" text-anchor="middle" font-size="12" font-weight="400" fill="#515151">0.1</text>
+<path d="M186 130V449" stroke="#cecec8"/>
+<text x="217" y="122" text-anchor="middle" font-size="12" font-weight="400" fill="#515151">1</text>
+<path d="M217 130V449" stroke="#cecec8"/>
+<text x="248" y="122" text-anchor="middle" font-size="12" font-weight="400" fill="#515151">10</text>
+<path d="M248 130V449" stroke="#cecec8"/>
+<text x="279" y="122" text-anchor="middle" font-size="12" font-weight="400" fill="#515151">100</text>
+<path d="M279 130V449" stroke="#cecec8"/>
+<text x="310" y="122" text-anchor="middle" font-size="12" font-weight="400" fill="#515151">1k</text>
+<path d="M310 130V449" stroke="#cecec8"/>
+<circle cx="209.92" cy="150" r="6" fill="#161616" stroke="#161616" stroke-width="2"/>
+<text x="393" y="155" text-anchor="end" font-size="16" font-weight="400" fill="#161616">0.591</text>
+<circle cx="202.27" cy="190" r="6" fill="#161616" stroke="#161616" stroke-width="2"/>
+<text x="393" y="195" text-anchor="end" font-size="16" font-weight="400" fill="#161616">0.335</text>
+<circle cx="204.71" cy="230" r="6" fill="#161616" stroke="#161616" stroke-width="2"/>
+<text x="393" y="235" text-anchor="end" font-size="16" font-weight="400" fill="#161616">0.401</text>
+<circle cx="205.91" cy="270" r="6" fill="#ffda00" stroke="#161616" stroke-width="2"/>
+<text x="393" y="275" text-anchor="end" font-size="16" font-weight="400" fill="#161616">0.439</text>
+<circle cx="199.19" cy="310" r="6" fill="#ffda00" stroke="#161616" stroke-width="2"/>
+<text x="393" y="315" text-anchor="end" font-size="16" font-weight="400" fill="#161616">0.266</text>
+<circle cx="202.79" cy="350" r="6" fill="#ffda00" stroke="#161616" stroke-width="2"/>
+<text x="393" y="355" text-anchor="end" font-size="16" font-weight="400" fill="#161616">0.348</text>
+<rect x="217.70" y="385" width="10" height="10" fill="white" stroke="#161616" stroke-width="2"/>
+<text x="393" y="395" text-anchor="end" font-size="16" font-weight="400" fill="#161616">1.527</text>
+<rect x="247.55" y="425" width="10" height="10" fill="white" stroke="#161616" stroke-width="2"/>
+<text x="393" y="435" text-anchor="end" font-size="16" font-weight="400" fill="#161616">14.024</text>
+<text x="416" y="99" text-anchor="start" font-size="17" font-weight="700" fill="#161616">One group</text>
+<text x="416" y="122" text-anchor="middle" font-size="12" font-weight="400" fill="#515151">0.1</text>
+<path d="M416 130V449" stroke="#cecec8"/>
+<text x="447" y="122" text-anchor="middle" font-size="12" font-weight="400" fill="#515151">1</text>
+<path d="M447 130V449" stroke="#cecec8"/>
+<text x="478" y="122" text-anchor="middle" font-size="12" font-weight="400" fill="#515151">10</text>
+<path d="M478 130V449" stroke="#cecec8"/>
+<text x="509" y="122" text-anchor="middle" font-size="12" font-weight="400" fill="#515151">100</text>
+<path d="M509 130V449" stroke="#cecec8"/>
+<text x="540" y="122" text-anchor="middle" font-size="12" font-weight="400" fill="#515151">1k</text>
+<path d="M540 130V449" stroke="#cecec8"/>
+<circle cx="444.39" cy="150" r="6" fill="#161616" stroke="#161616" stroke-width="2"/>
+<text x="623" y="155" text-anchor="end" font-size="16" font-weight="400" fill="#161616">0.824</text>
+<circle cx="436.40" cy="190" r="6" fill="#161616" stroke="#161616" stroke-width="2"/>
+<text x="623" y="195" text-anchor="end" font-size="16" font-weight="400" fill="#161616">0.455</text>
+<circle cx="436.20" cy="230" r="6" fill="#161616" stroke="#161616" stroke-width="2"/>
+<text x="623" y="235" text-anchor="end" font-size="16" font-weight="400" fill="#161616">0.448</text>
+<circle cx="434.15" cy="270" r="6" fill="#ffda00" stroke="#161616" stroke-width="2"/>
+<text x="623" y="275" text-anchor="end" font-size="16" font-weight="400" fill="#161616">0.385</text>
+<circle cx="431.63" cy="310" r="6" fill="#ffda00" stroke="#161616" stroke-width="2"/>
+<text x="623" y="315" text-anchor="end" font-size="16" font-weight="400" fill="#161616">0.319</text>
+<circle cx="432.80" cy="350" r="6" fill="#ffda00" stroke="#161616" stroke-width="2"/>
+<text x="623" y="355" text-anchor="end" font-size="16" font-weight="400" fill="#161616">0.348</text>
+<rect x="449.62" y="385" width="10" height="10" fill="white" stroke="#161616" stroke-width="2"/>
+<text x="623" y="395" text-anchor="end" font-size="16" font-weight="400" fill="#161616">1.761</text>
+<rect x="489.21" y="425" width="10" height="10" fill="white" stroke="#161616" stroke-width="2"/>
+<text x="623" y="435" text-anchor="end" font-size="16" font-weight="400" fill="#161616">33.333</text>
+<text x="646" y="99" text-anchor="start" font-size="17" font-weight="700" fill="#161616">50 groups</text>
+<text x="646" y="122" text-anchor="middle" font-size="12" font-weight="400" fill="#515151">0.1</text>
+<path d="M646 130V449" stroke="#cecec8"/>
+<text x="677" y="122" text-anchor="middle" font-size="12" font-weight="400" fill="#515151">1</text>
+<path d="M677 130V449" stroke="#cecec8"/>
+<text x="708" y="122" text-anchor="middle" font-size="12" font-weight="400" fill="#515151">10</text>
+<path d="M708 130V449" stroke="#cecec8"/>
+<text x="739" y="122" text-anchor="middle" font-size="12" font-weight="400" fill="#515151">100</text>
+<path d="M739 130V449" stroke="#cecec8"/>
+<text x="770" y="122" text-anchor="middle" font-size="12" font-weight="400" fill="#515151">1k</text>
+<path d="M770 130V449" stroke="#cecec8"/>
+<circle cx="715.53" cy="150" r="6" fill="#161616" stroke="#161616" stroke-width="2"/>
+<text x="853" y="155" text-anchor="end" font-size="16" font-weight="400" fill="#161616">17.495</text>
+<circle cx="705.69" cy="190" r="6" fill="#161616" stroke="#161616" stroke-width="2"/>
+<text x="853" y="195" text-anchor="end" font-size="16" font-weight="400" fill="#161616">8.425</text>
+<circle cx="696.89" cy="230" r="6" fill="#161616" stroke="#161616" stroke-width="2"/>
+<text x="853" y="235" text-anchor="end" font-size="16" font-weight="400" fill="#161616">4.382</text>
+<circle cx="662.60" cy="270" r="6" fill="#ffda00" stroke="#161616" stroke-width="2"/>
+<text x="853" y="275" text-anchor="end" font-size="16" font-weight="400" fill="#161616">0.343</text>
+<circle cx="657.33" cy="310" r="6" fill="#ffda00" stroke="#161616" stroke-width="2"/>
+<text x="853" y="315" text-anchor="end" font-size="16" font-weight="400" fill="#161616">0.232</text>
+<circle cx="663.77" cy="350" r="6" fill="#ffda00" stroke="#161616" stroke-width="2"/>
+<text x="853" y="355" text-anchor="end" font-size="16" font-weight="400" fill="#161616">0.374</text>
+<rect x="678.95" y="385" width="10" height="10" fill="white" stroke="#161616" stroke-width="2"/>
+<text x="853" y="395" text-anchor="end" font-size="16" font-weight="400" fill="#161616">1.676</text>
+<rect x="758.59" y="425" width="10" height="10" fill="white" stroke="#161616" stroke-width="2"/>
+<text x="853" y="435" text-anchor="end" font-size="16" font-weight="400" fill="#161616">621.217</text>
 </g>
 </svg>
