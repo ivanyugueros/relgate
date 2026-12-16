@@ -89,7 +89,11 @@ churn: build/relgate.jar
 	python3 bench/churn.py $<:$(JACKSON):build/test
 
 .PHONY: migration migration-replay
-migration: cli
+.PHONY: fga
+fga:
+	cd bench/go && go build -mod=readonly -o ../../build/bin/relgate-fga ./cmd/relgate-fga
+
+migration: cli fga
 	cd bench/rust && cargo build --release --locked
 	cd bench/go && go build -mod=readonly -o ../../build/bench-go .
 	RELGATE_MIGRATION=1 bench/rust/target/release/relgate-bench >build/cedar.expected
@@ -97,6 +101,11 @@ migration: cli
 	RELGATE_SCOPED=1 bench/rust/target/release/relgate-bench >build/scoped.expected
 	diff -u tests/scoped.expected build/scoped.expected
 	diff -u tests/cedar.expected build/cedar.expected
+	cd bench/go && go test -mod=readonly ./cmd/relgate-fga
+	RELGATE_MIGRATION=1 RELGATE_CONDITIONAL=1 build/bench-go >build/conditional.expected
+	build/bin/relgate-fga examples/migration/conditional.fga examples/migration/conditional.json user doc >build/conditional.rg
+	diff -u examples/migration/conditional.rg build/conditional.rg
+	diff -u tests/conditional.expected build/conditional.expected
 	diff -u tests/openfga.expected build/openfga.expected
 	$(MAKE) migration-replay
 
