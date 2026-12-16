@@ -2,7 +2,6 @@
 import csv
 from collections import defaultdict
 from decimal import Decimal
-from math import log10
 from pathlib import Path
 from statistics import median
 
@@ -18,42 +17,17 @@ def label(x, y, value, size=16, color=INK, anchor="start", weight=400):
 
 
 RUNTIMES = ("Rust", "Go", "JVM")
-STYLES = {
-    "Prepared": ("#c39600", "", YELLOW),
-    "On demand": (INK, "", INK),
-    "Cedar": ("#535353", "9 5", "#fff"),
-    "OpenFGA": ("#737373", "3 5", "#fff"),
-    "Check": ("#c39600", "", YELLOW),
-    "Update": (INK, "", INK),
-}
+COLORS = {"On demand": INK, "Prepared": YELLOW, "Cedar": "#858585", "OpenFGA": "url(#stripe)"}
 
 
-def line(series, points):
-    stroke, dash, _ = STYLES[series]
-    coords = " ".join(f"{x},{y:.2f}" for x, y in points)
-    pattern = f' stroke-dasharray="{dash}"' if dash else ""
-    return (f'<polyline points="{coords}" fill="none" stroke="{stroke}" '
-            f'stroke-width="3" stroke-linejoin="round"{pattern}/>')
-
-
-def marker(series, x, y):
-    _, dash, fill = STYLES[series]
-    if dash:
-        return (f'<rect x="{x-4}" y="{y-4:.2f}" width="8" height="8" '
-                f'fill="{fill}" stroke="{INK}" stroke-width="1.6"/>')
-    return (f'<circle cx="{x}" cy="{y:.2f}" r="5" fill="{fill}" '
-            f'stroke="{INK}" stroke-width="1.5"/>')
-
-
-def chart(name, title, subtitle, headings, panels, decades):
-    """Use a shared vertical log scale and equally spaced categorical scenarios."""
-    series = list(panels[0])
-    height = 406 + 26 * len(series)
+def chart(name, title, subtitle, panels):
+    """Draw zero-based linear panels. Keep the final heights without CSS support."""
+    height = 126 + 226 * len(panels)
     svg = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="880" height="{height}" '
         f'viewBox="0 0 880 {height}" role="img" aria-labelledby="title desc">',
         f'<title id="title">{title}</title>',
-        f'<desc id="desc">{subtitle}. Logarithmic scale in microseconds. Lower is faster.</desc>',
+        f'<desc id="desc">{subtitle}. Separate linear scales in microseconds, starting at zero. Lower is faster.</desc>',
         f'<rect width="880" height="{height}" fill="#fff"/>',
         '<path fill="#ffda00" d="M470 0H880V47H692L671 26H496Z"/>',
         '<path d="M494 0L511 17H623L646 40H667M518 0L527 9H629L652 32H657" '
@@ -65,39 +39,49 @@ def chart(name, title, subtitle, headings, panels, decades):
         label(24, 37, title, 23, weight=700),
         label(24, 64, subtitle, 15, MUTED),
         label(854, 36, "Lower is faster", 15, INK, "end", 700),
-        label(854, 64, "µs · log scale", 15, MUTED, "end"),
+        label(854, 64, "µs · linear scales", 15, MUTED, "end"),
     ]
-    for k in range(decades + 1):
-        tick = 10 ** (k - 1)
-        y = 344 - 220 * k / decades
-        svg.append(label(90, y+5, f"{tick:,}", 14, MUTED, "end"))
-        svg.append(f'<path d="M100 {y}H855" stroke="#deded9"/>')
+    svg.extend([
+        '<defs><pattern id="stripe" width="8" height="8" patternUnits="userSpaceOnUse">'
+        '<rect width="8" height="8" fill="#ffda00"/>'
+        '<path d="M-2 2L2-2M0 8L8 0M6 10L10 6" stroke="#262626" stroke-width="2"/>'
+        '</pattern></defs>',
+        '<style>@media (prefers-reduced-motion: no-preference) {'
+        '.bar {transform-box: fill-box; transform-origin: center bottom; animation: rise .75s ease-out}'
+        '@keyframes rise {from {transform: scaleY(0)} to {transform: scaleY(1)}}}</style>',
+    ])
+    for i, key in enumerate(dict.fromkeys(key for _, _, bars in panels for _, key, _ in bars)):
+        x = 26 + 166 * i
+        svg.append(f'<rect x="{x}" y="91" width="18" height="15" fill="{COLORS[key]}"/>')
+        svg.append(label(x+26, 104, key, 15, weight=700))
 
-    for i, key in enumerate(series):
-        y = 408 + 26 * i
-        svg.append(line(key, [(10, y), (36, y)]))
-        svg.append(marker(key, 23, y))
-        svg.append(label(43, y+5, key, 13, weight=700))
+    for i, (heading, maximum, bars) in enumerate(panels):
+        top = 168 + 226 * i
+        base = top + 134
+        svg.append(label(24, top-28, heading, 18, weight=700))
+        svg.append(label(854, top-28, f"0–{maximum:,} µs", 14, MUTED, "end"))
+        for k in range(3):
+            y = base - k * 67
+            tick = maximum * k / 2
+            svg.append(label(76, y+5, f"{tick:,g}", 14, MUTED, "end"))
+            color = "#777" if k == 0 else "#deded9"
+            svg.append(f'<path d="M88 {y}H854" stroke="{color}"/>')
 
-    for j, (runtime, panel) in enumerate(zip(RUNTIMES, panels)):
-        center = 245 + j * 246
-        xs = [center-76 + 152*i//(len(headings)-1) for i in range(len(headings))]
-        svg.append(label(center, 105, runtime, 18, anchor="middle", weight=700))
-        if j:
-            svg.append(f'<path d="M{center-123} 89V{height-10}" stroke="#deded9"/>')
-        for x, heading in zip(xs, headings):
-            svg.append(label(x, 372, heading, 13, anchor="middle", weight=700))
-        for i, (key, values) in enumerate(panel.items()):
-            points = []
-            for x, value in zip(xs, values):
-                y = 344 - 220 * (log10(value) + 1) / decades
-                if not 124 <= y <= 344:
-                    raise ValueError(f"{value} outside chart scale")
-                points.append((x, y))
-                svg.append(label(x, 413+26*i, f"{value:.3f}", 13, anchor="middle"))
-            svg.append(line(key, points))
-            svg.extend(marker(key, x, y) for x, y in points)
-    svg.append('<path d="M14 386H856" stroke="#bbb"/>')
+        for j, (caption, key, value) in enumerate(bars):
+            if not 0 <= value <= maximum:
+                raise ValueError(f"{value} outside chart scale")
+            slot = 766 / len(bars)
+            center = 88 + (j + 0.5) * slot
+            if key in ("On demand", "Prepared"):
+                center = 88 + (2 * (j // 2) + 1) * slot
+            x = center + {"On demand": -39, "Prepared": 39}.get(key, 0)
+            h = 134 * float(value) / maximum
+            svg.append(f'<rect class="bar" x="{x-30:.2f}" y="{base-h:.4f}" width="60" '
+                       f'height="{h:.4f}" fill="{COLORS[key]}"/>')
+            svg.append(label(f"{x:.2f}", f"{base-h-7:.2f}", f"{value:.3f}", 14,
+                             anchor="middle", weight=700))
+            if key != "Prepared":
+                svg.append(label(f"{center:.2f}", base+22, caption, 15, anchor="middle", weight=700))
     svg.append('</g>\n</svg>')
     (ASSETS / f"{name}.svg").write_text("\n".join(svg)+"\n", encoding="utf-8")
 
@@ -107,35 +91,40 @@ def comparison():
     with (HERE / "results.csv").open() as f:
         for row in csv.DictReader(f):
             batches[row["engine"], row["scenario"]].append(Decimal(row["ns_per_check"]) / 1000)
-    def times(engine):
-        values = []
-        for case in ("direct", "group", "deep"):
-            samples = batches[engine, case]
-            if len(samples) != 9:
-                raise ValueError(f"Expected nine batches for {engine} {case}")
-            values.append(median(samples))
-        return values
 
-    panels = [{
-        "On demand": times(f"Relgate {runtime}"),
-        "Prepared": times(f"Prepared {runtime}"),
-        "Cedar": times("Cedar"),
-        "OpenFGA": times("OpenFGA"),
-    } for runtime in RUNTIMES]
-    chart("checks", "Authorization checks", "Median of nine batch means per check",
-          ["Direct", "1 group", "50 groups"], panels, 4)
+    def time(engine, case):
+        samples = batches[engine, case]
+        if len(samples) != 9:
+            raise ValueError(f"Expected nine batches for {engine} {case}")
+        return median(samples)
+
+    cases = [("Direct", "direct", 2), ("One group", "group", 2), ("50 groups", "deep", 20)]
+    panels = []
+    for heading, case, maximum in cases:
+        bars = []
+        for runtime in RUNTIMES:
+            bars.append((runtime, "On demand", time(f"Relgate {runtime}", case)))
+            bars.append((runtime, "Prepared", time(f"Prepared {runtime}", case)))
+        bars.append(("Cedar", "Cedar", time("Cedar", case)))
+        panels.append((heading, maximum, bars))
+    panels.append(("OpenFGA", 700, [
+        (heading, "OpenFGA", time("OpenFGA", case)) for heading, case, _ in cases
+    ]))
+    chart("checks", "Authorization checks", "Median of nine batch means per check", panels)
 
 
 def updates():
     with (HERE / "churn.csv").open() as f:
         data = {(r["engine"], r["mode"], r["operation"]): Decimal(r["p50_ns"]) / 1000
                 for r in csv.DictReader(f) if r["shape"] == "wide"}
-    panels = [{
-        op.title(): [data[runtime, mode, op] for mode in ("walk", "prepared")]
-        for op in ("check", "update")
-    } for runtime in RUNTIMES]
-    chart("updates", "Reads and writes on a wide graph", "1 million tuples · 10,000 direct viewers",
-          ["On demand", "Prepared"], panels, 5)
+    panels = []
+    for operation, maximum in [("check", 120), ("update", 1400)]:
+        bars = []
+        for runtime in RUNTIMES:
+            for mode, key in [("walk", "On demand"), ("prepared", "Prepared")]:
+                bars.append((runtime, key, data[runtime, mode, operation]))
+        panels.append((f"Median {operation}", maximum, bars))
+    chart("updates", "Reads and writes on a wide graph", "1 million tuples · 10,000 direct viewers", panels)
 
 
 if __name__ == "__main__":

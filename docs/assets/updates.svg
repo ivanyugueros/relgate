@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="880" height="458" viewBox="0 0 880 458" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="578" viewBox="0 0 880 578" role="img" aria-labelledby="title desc">
 <title id="title">Reads and writes on a wide graph</title>
-<desc id="desc">1 million tuples · 10,000 direct viewers. Logarithmic scale in microseconds. Lower is faster.</desc>
-<rect width="880" height="458" fill="#fff"/>
+<desc id="desc">1 million tuples · 10,000 direct viewers. Separate linear scales in microseconds, starting at zero. Lower is faster.</desc>
+<rect width="880" height="578" fill="#fff"/>
 <path fill="#ffda00" d="M470 0H880V47H692L671 26H496Z"/>
 <path d="M494 0L511 17H623L646 40H667M518 0L527 9H629L652 32H657" stroke="#fff" stroke-width="3" fill="none"/>
 <path d="M543 0L567 24H613L643 54H684" stroke="#181818" stroke-width="2" fill="none"/>
@@ -11,66 +11,58 @@
 <text x="24" y="37" text-anchor="start" font-size="23" font-weight="700" fill="#161616">Reads and writes on a wide graph</text>
 <text x="24" y="64" text-anchor="start" font-size="15" font-weight="400" fill="#515151">1 million tuples · 10,000 direct viewers</text>
 <text x="854" y="36" text-anchor="end" font-size="15" font-weight="700" fill="#161616">Lower is faster</text>
-<text x="854" y="64" text-anchor="end" font-size="15" font-weight="400" fill="#515151">µs · log scale</text>
-<text x="90" y="349.0" text-anchor="end" font-size="14" font-weight="400" fill="#515151">0.1</text>
-<path d="M100 344.0H855" stroke="#deded9"/>
-<text x="90" y="305.0" text-anchor="end" font-size="14" font-weight="400" fill="#515151">1</text>
-<path d="M100 300.0H855" stroke="#deded9"/>
-<text x="90" y="261.0" text-anchor="end" font-size="14" font-weight="400" fill="#515151">10</text>
-<path d="M100 256.0H855" stroke="#deded9"/>
-<text x="90" y="217.0" text-anchor="end" font-size="14" font-weight="400" fill="#515151">100</text>
-<path d="M100 212.0H855" stroke="#deded9"/>
-<text x="90" y="173.0" text-anchor="end" font-size="14" font-weight="400" fill="#515151">1,000</text>
-<path d="M100 168.0H855" stroke="#deded9"/>
-<text x="90" y="129.0" text-anchor="end" font-size="14" font-weight="400" fill="#515151">10,000</text>
-<path d="M100 124.0H855" stroke="#deded9"/>
-<polyline points="10,408.00 36,408.00" fill="none" stroke="#c39600" stroke-width="3" stroke-linejoin="round"/>
-<circle cx="23" cy="408.00" r="5" fill="#ffda00" stroke="#161616" stroke-width="1.5"/>
-<text x="43" y="413" text-anchor="start" font-size="13" font-weight="700" fill="#161616">Check</text>
-<polyline points="10,434.00 36,434.00" fill="none" stroke="#161616" stroke-width="3" stroke-linejoin="round"/>
-<circle cx="23" cy="434.00" r="5" fill="#161616" stroke="#161616" stroke-width="1.5"/>
-<text x="43" y="439" text-anchor="start" font-size="13" font-weight="700" fill="#161616">Update</text>
-<text x="245" y="105" text-anchor="middle" font-size="18" font-weight="700" fill="#161616">Rust</text>
-<text x="169" y="372" text-anchor="middle" font-size="13" font-weight="700" fill="#161616">On demand</text>
-<text x="321" y="372" text-anchor="middle" font-size="13" font-weight="700" fill="#161616">Prepared</text>
-<text x="169" y="413" text-anchor="middle" font-size="13" font-weight="400" fill="#161616">94.139</text>
-<text x="321" y="413" text-anchor="middle" font-size="13" font-weight="400" fill="#161616">0.370</text>
-<polyline points="169,213.15 321,319.00" fill="none" stroke="#c39600" stroke-width="3" stroke-linejoin="round"/>
-<circle cx="169" cy="213.15" r="5" fill="#ffda00" stroke="#161616" stroke-width="1.5"/>
-<circle cx="321" cy="319.00" r="5" fill="#ffda00" stroke="#161616" stroke-width="1.5"/>
-<text x="169" y="439" text-anchor="middle" font-size="13" font-weight="400" fill="#161616">26.259</text>
-<text x="321" y="439" text-anchor="middle" font-size="13" font-weight="400" fill="#161616">1209.057</text>
-<polyline points="169,237.55 321,164.37" fill="none" stroke="#161616" stroke-width="3" stroke-linejoin="round"/>
-<circle cx="169" cy="237.55" r="5" fill="#161616" stroke="#161616" stroke-width="1.5"/>
-<circle cx="321" cy="164.37" r="5" fill="#161616" stroke="#161616" stroke-width="1.5"/>
-<text x="491" y="105" text-anchor="middle" font-size="18" font-weight="700" fill="#161616">Go</text>
-<path d="M368 89V448" stroke="#deded9"/>
-<text x="415" y="372" text-anchor="middle" font-size="13" font-weight="700" fill="#161616">On demand</text>
-<text x="567" y="372" text-anchor="middle" font-size="13" font-weight="700" fill="#161616">Prepared</text>
-<text x="415" y="413" text-anchor="middle" font-size="13" font-weight="400" fill="#161616">92.938</text>
-<text x="567" y="413" text-anchor="middle" font-size="13" font-weight="400" fill="#161616">0.271</text>
-<polyline points="415,213.40 567,324.95" fill="none" stroke="#c39600" stroke-width="3" stroke-linejoin="round"/>
-<circle cx="415" cy="213.40" r="5" fill="#ffda00" stroke="#161616" stroke-width="1.5"/>
-<circle cx="567" cy="324.95" r="5" fill="#ffda00" stroke="#161616" stroke-width="1.5"/>
-<text x="415" y="439" text-anchor="middle" font-size="13" font-weight="400" fill="#161616">23.364</text>
-<text x="567" y="439" text-anchor="middle" font-size="13" font-weight="400" fill="#161616">871.679</text>
-<polyline points="415,239.78 567,170.62" fill="none" stroke="#161616" stroke-width="3" stroke-linejoin="round"/>
-<circle cx="415" cy="239.78" r="5" fill="#161616" stroke="#161616" stroke-width="1.5"/>
-<circle cx="567" cy="170.62" r="5" fill="#161616" stroke="#161616" stroke-width="1.5"/>
-<text x="737" y="105" text-anchor="middle" font-size="18" font-weight="700" fill="#161616">JVM</text>
-<path d="M614 89V448" stroke="#deded9"/>
-<text x="661" y="372" text-anchor="middle" font-size="13" font-weight="700" fill="#161616">On demand</text>
-<text x="813" y="372" text-anchor="middle" font-size="13" font-weight="700" fill="#161616">Prepared</text>
-<text x="661" y="413" text-anchor="middle" font-size="13" font-weight="400" fill="#161616">103.112</text>
-<text x="813" y="413" text-anchor="middle" font-size="13" font-weight="400" fill="#161616">1.432</text>
-<polyline points="661,211.41 813,293.14" fill="none" stroke="#c39600" stroke-width="3" stroke-linejoin="round"/>
-<circle cx="661" cy="211.41" r="5" fill="#ffda00" stroke="#161616" stroke-width="1.5"/>
-<circle cx="813" cy="293.14" r="5" fill="#ffda00" stroke="#161616" stroke-width="1.5"/>
-<text x="661" y="439" text-anchor="middle" font-size="13" font-weight="400" fill="#161616">44.055</text>
-<text x="813" y="439" text-anchor="middle" font-size="13" font-weight="400" fill="#161616">383.356</text>
-<polyline points="661,227.66 813,186.32" fill="none" stroke="#161616" stroke-width="3" stroke-linejoin="round"/>
-<circle cx="661" cy="227.66" r="5" fill="#161616" stroke="#161616" stroke-width="1.5"/>
-<circle cx="813" cy="186.32" r="5" fill="#161616" stroke="#161616" stroke-width="1.5"/>
-<path d="M14 386H856" stroke="#bbb"/>
+<text x="854" y="64" text-anchor="end" font-size="15" font-weight="400" fill="#515151">µs · linear scales</text>
+<defs><pattern id="stripe" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="#ffda00"/><path d="M-2 2L2-2M0 8L8 0M6 10L10 6" stroke="#262626" stroke-width="2"/></pattern></defs>
+<style>@media (prefers-reduced-motion: no-preference) {.bar {transform-box: fill-box; transform-origin: center bottom; animation: rise .75s ease-out}@keyframes rise {from {transform: scaleY(0)} to {transform: scaleY(1)}}}</style>
+<rect x="26" y="91" width="18" height="15" fill="#161616"/>
+<text x="52" y="104" text-anchor="start" font-size="15" font-weight="700" fill="#161616">On demand</text>
+<rect x="192" y="91" width="18" height="15" fill="#ffda00"/>
+<text x="218" y="104" text-anchor="start" font-size="15" font-weight="700" fill="#161616">Prepared</text>
+<text x="24" y="140" text-anchor="start" font-size="18" font-weight="700" fill="#161616">Median check</text>
+<text x="854" y="140" text-anchor="end" font-size="14" font-weight="400" fill="#515151">0–120 µs</text>
+<text x="76" y="307" text-anchor="end" font-size="14" font-weight="400" fill="#515151">0</text>
+<path d="M88 302H854" stroke="#777"/>
+<text x="76" y="240" text-anchor="end" font-size="14" font-weight="400" fill="#515151">60</text>
+<path d="M88 235H854" stroke="#deded9"/>
+<text x="76" y="173" text-anchor="end" font-size="14" font-weight="400" fill="#515151">120</text>
+<path d="M88 168H854" stroke="#deded9"/>
+<rect class="bar" x="146.67" y="196.8781" width="60" height="105.1219" fill="#161616"/>
+<text x="176.67" y="189.88" text-anchor="middle" font-size="14" font-weight="700" fill="#161616">94.139</text>
+<text x="215.67" y="324" text-anchor="middle" font-size="15" font-weight="700" fill="#161616">Rust</text>
+<rect class="bar" x="224.67" y="301.5868" width="60" height="0.4132" fill="#ffda00"/>
+<text x="254.67" y="294.59" text-anchor="middle" font-size="14" font-weight="700" fill="#161616">0.370</text>
+<rect class="bar" x="402.00" y="198.2192" width="60" height="103.7808" fill="#161616"/>
+<text x="432.00" y="191.22" text-anchor="middle" font-size="14" font-weight="700" fill="#161616">92.938</text>
+<text x="471.00" y="324" text-anchor="middle" font-size="15" font-weight="700" fill="#161616">Go</text>
+<rect class="bar" x="480.00" y="301.6974" width="60" height="0.3026" fill="#ffda00"/>
+<text x="510.00" y="294.70" text-anchor="middle" font-size="14" font-weight="700" fill="#161616">0.271</text>
+<rect class="bar" x="657.33" y="186.8583" width="60" height="115.1417" fill="#161616"/>
+<text x="687.33" y="179.86" text-anchor="middle" font-size="14" font-weight="700" fill="#161616">103.112</text>
+<text x="726.33" y="324" text-anchor="middle" font-size="15" font-weight="700" fill="#161616">JVM</text>
+<rect class="bar" x="735.33" y="300.4009" width="60" height="1.5991" fill="#ffda00"/>
+<text x="765.33" y="293.40" text-anchor="middle" font-size="14" font-weight="700" fill="#161616">1.432</text>
+<text x="24" y="366" text-anchor="start" font-size="18" font-weight="700" fill="#161616">Median update</text>
+<text x="854" y="366" text-anchor="end" font-size="14" font-weight="400" fill="#515151">0–1,400 µs</text>
+<text x="76" y="533" text-anchor="end" font-size="14" font-weight="400" fill="#515151">0</text>
+<path d="M88 528H854" stroke="#777"/>
+<text x="76" y="466" text-anchor="end" font-size="14" font-weight="400" fill="#515151">700</text>
+<path d="M88 461H854" stroke="#deded9"/>
+<text x="76" y="399" text-anchor="end" font-size="14" font-weight="400" fill="#515151">1,400</text>
+<path d="M88 394H854" stroke="#deded9"/>
+<rect class="bar" x="146.67" y="525.4866" width="60" height="2.5134" fill="#161616"/>
+<text x="176.67" y="518.49" text-anchor="middle" font-size="14" font-weight="700" fill="#161616">26.259</text>
+<text x="215.67" y="550" text-anchor="middle" font-size="15" font-weight="700" fill="#161616">Rust</text>
+<rect class="bar" x="224.67" y="412.2760" width="60" height="115.7240" fill="#ffda00"/>
+<text x="254.67" y="405.28" text-anchor="middle" font-size="14" font-weight="700" fill="#161616">1209.057</text>
+<rect class="bar" x="402.00" y="525.7637" width="60" height="2.2363" fill="#161616"/>
+<text x="432.00" y="518.76" text-anchor="middle" font-size="14" font-weight="700" fill="#161616">23.364</text>
+<text x="471.00" y="550" text-anchor="middle" font-size="15" font-weight="700" fill="#161616">Go</text>
+<rect class="bar" x="480.00" y="444.5679" width="60" height="83.4321" fill="#ffda00"/>
+<text x="510.00" y="437.57" text-anchor="middle" font-size="14" font-weight="700" fill="#161616">871.679</text>
+<rect class="bar" x="657.33" y="523.7833" width="60" height="4.2167" fill="#161616"/>
+<text x="687.33" y="516.78" text-anchor="middle" font-size="14" font-weight="700" fill="#161616">44.055</text>
+<text x="726.33" y="550" text-anchor="middle" font-size="15" font-weight="700" fill="#161616">JVM</text>
+<rect class="bar" x="735.33" y="491.3074" width="60" height="36.6926" fill="#ffda00"/>
+<text x="765.33" y="484.31" text-anchor="middle" font-size="14" font-weight="700" fill="#161616">383.356</text>
 </g>
 </svg>
