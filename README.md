@@ -285,7 +285,7 @@ The [Go service](service/README.md) supports REST, gRPC, PostgreSQL snapshot rea
 
 **Relgate 0.2 is in development.** All eight initial phases are on `main`. Independent security review is the first priority before sensitive use. Public SDK releases and a live Kubernetes rollout are still pending.
 
-![Completed phases include the policy language, native engines, validation and updates, tools and benchmarks, service and delivery, typed JSON v2, migration tools and selective index updates. Five proposed priorities follow.](docs/assets/roadmap.svg)
+![Completed phases include the policy language, native engines, validation and updates, tools and benchmarks, service and delivery, typed JSON v2, migration tools and selective index updates. Five proposed priorities follow.](design/assets/roadmap.svg)
 
 <details>
 <summary><strong>Explore the eight completed phases</strong></summary>
