@@ -123,3 +123,5 @@ Run `make migration` to check the pinned upstream implementations against 63 rec
 ## Service and project status
 
 [Service setup](service/README.md) covers REST, gRPC, PostgreSQL, telemetry and Helm. See [security guidance](SECURITY.md), [contributing](CONTRIBUTING.md) and [release status](ROADMAP.md). This is a development build. An independent security review and public registry releases remain outstanding.
+
+[Continuous delivery](deploy/README.md) publishes the verified service image to `ghcr.io/ivanyugueros/relgate:main` after merges. Kubernetes rollout is opt-in.

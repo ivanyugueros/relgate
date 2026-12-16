@@ -4,3 +4,4 @@ tokenSecret: relgate-token
 replicas: 1
 # Set to the namespace-local workload label authorized to call this service.
 clientLabel: relgate-client
+imagePullSecret: ""

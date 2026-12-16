@@ -10,7 +10,7 @@ The working branch contains three native evaluators, typed text policies, evalua
 - Go's module path is github.com/ivanyugueros/relgate/go. A stable module version needs a matching go/v0.2.0 tag after review. The development service and benchmark use local module replacements.
 - Java and Kotlin use `mvn -f jvm/pom.xml package` for binary, source and Javadoc jars. The proposed Maven namespace needs registry verification and signing.
 - Build the extension inside editors/vscode with `npx @vscode/vsce@3.6.2 package --no-dependencies`. Build the offline example with `make playground` and the local container with `make image`.
-- The GitHub workflow verifies the branch and prepares a draft release on version tags. It has no package registry credentials. Registry publication, marketplace publication, making the repository public and deploying the chart require separate owner decisions.
+- The GitHub workflow verifies the branch and prepares a draft release on version tags. Verified main builds publish the service image to GHCR using the workflow token. See [delivery](deploy/README.md). SDK registry publication, marketplace publication, making the repository public and deploying the chart require separate owner decisions.
 
 ## Open work in priority order
 

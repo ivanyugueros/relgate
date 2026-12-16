@@ -1,9 +1,10 @@
 name: Verify and package
 on:
   push:
-    branches: [main, 'roadmap/**']
+    branches: [main]
     tags: ['v*']
   pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -66,6 +67,91 @@ jobs:
             jvm/target/*.jar
             rust/target/package/*.crate
             LICENSE
+      - name: Save verified service image
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: docker save relgate:0.2.0 | gzip > build/image.tar.gz
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          name: service-image
+          path: build/image.tar.gz
+          retention-days: 1
+          if-no-files-found: error
+
+  publish:
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    concurrency: relgate-main-publish
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.push.outputs.image }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: service-image
+      - name: Publish verified image to GHCR
+        id: push
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo="ghcr.io/${GITHUB_REPOSITORY,,}"
+          docker load -i image.tar.gz
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io' EXIT
+          docker tag relgate:0.2.0 "$repo:sha-$GITHUB_SHA"
+          docker push "$repo:sha-$GITHUB_SHA" | tee push.log
+          digest=$(awk '/digest: sha256:/ {print $3}' push.log)
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          image="$repo@$digest"
+          docker pull "$image"
+          echo "Published $image" >> "$GITHUB_STEP_SUMMARY"
+          if [[ $(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha) == "$GITHUB_SHA" ]]; then
+            docker tag "$image" "$repo:main"
+            docker push "$repo:main"
+            echo "image=$image" >> "$GITHUB_OUTPUT"
+          fi
+
+  deploy:
+    needs: publish
+    if: vars.RELGATE_K8S_ENABLED == 'true' && needs.publish.outputs.image != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: production
+    concurrency: relgate-production
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Deploy exact image digest and wait for readiness
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE: ${{ needs.publish.outputs.image }}
+          NAMESPACE: ${{ vars.RELGATE_NAMESPACE }}
+          CONFIG: ${{ secrets.RELGATE_KUBECONFIG }}
+        run: |
+          set -euo pipefail
+          head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          [[ "$head" == "$GITHUB_SHA" ]] || exit 0
+          : "${NAMESPACE:?Set RELGATE_NAMESPACE}" "${CONFIG:?Set RELGATE_KUBECONFIG}"
+          export KUBECONFIG="$RUNNER_TEMP/relgate-config"
+          trap 'rm -f "$KUBECONFIG"' EXIT
+          umask 077
+          printf '%s' "$CONFIG" > "$KUBECONFIG"
+          rollback=--atomic
+          if [[ $(helm version --short) == v4.* ]]; then rollback=--rollback-on-failure; fi
+          helm upgrade --install relgate deploy/chart --namespace "$NAMESPACE" \
+            --set-string image="$IMAGE" --set-string imagePullSecret=relgate-ghcr \
+            --wait "$rollback" --timeout 5m
+
   draft:
     needs: verify
     if: startsWith(github.ref, 'refs/tags/v')
