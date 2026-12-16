@@ -13,7 +13,7 @@ with open(sys.argv[1], newline="") as file:
 print("Median ns/check [min, max] across 9 batches")
 for engine in ["Relgate Rust", "Relgate Go", "Relgate JVM", "Cedar", "OpenFGA"]:
     print(f"{engine:15}", end="")
-    for scenario in ["direct", "group"]:
+    for scenario in ["direct", "group", "deep"]:
         rounds = samples[engine, scenario]
         if set(rounds) != set(range(1, 10)):
             raise ValueError(f"Incomplete run for {engine} {scenario}")

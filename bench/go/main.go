@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"github.com/ivanyugueros/relgate/go"
 	pb "github.com/openfga/api/proto/openfga/v1"
 	"github.com/openfga/language/pkg/go/transformer"
 	"github.com/openfga/openfga/internal/graph"
@@ -13,7 +14,6 @@ import (
 	"github.com/openfga/openfga/pkg/tuple"
 	"github.com/openfga/openfga/pkg/typesystem"
 	"os"
-	"relgate"
 	"time"
 )
 
@@ -23,14 +23,18 @@ func must(err error) {
 	}
 }
 func measure(name, scenario string, check func(int) bool) {
+	n := 20000
+	if scenario == "deep" {
+		n = 500
+	}
 	for round := 0; round < 10; round++ {
 		start := time.Now()
-		for i := 0; i < 20000; i++ {
+		for i := 0; i < n; i++ {
 			if check(i&1) != (i&1 == 0) {
 				panic("wrong decision")
 			}
 		}
-		ns := float64(time.Since(start).Nanoseconds()) / 20000
+		ns := float64(time.Since(start).Nanoseconds()) / float64(n)
 		if round > 0 {
 			fmt.Printf("%s,%s,%d,%.2f\n", name, scenario, round, ns)
 		}
@@ -38,12 +42,16 @@ func measure(name, scenario string, check func(int) bool) {
 }
 func run(scenario, allowed string, writes ...*pb.TupleKey) {
 	const store = "01JZ2NW5ET0NWKN9ZVW8NNXQ8X"
+	members := "user"
+	if scenario == "deep" {
+		members += ", group#member"
+	}
 	model := transformer.MustTransformDSLToProto(`model
  schema 1.1
 type user
 type group
  relations
-  define member: [user]
+  define member: [` + members + `]
 type doc
  relations
   define viewer: [` + allowed + `]`)
@@ -53,7 +61,7 @@ type doc
 	defer ds.Close()
 	ctx := storage.ContextWithRelationshipTupleReader(typesystem.ContextWithTypesystem(context.Background(), ts), ds)
 	must(ds.Write(ctx, store, nil, writes))
-	checker := graph.NewLocalChecker()
+	checker := graph.NewLocalChecker(graph.WithMaxResolutionDepth(100))
 	defer checker.Close()
 	users := []string{"user:alice", "user:bob"}
 	keys := []*pb.TupleKey{tuple.NewTupleKey("doc:plan", "viewer", users[0]), tuple.NewTupleKey("doc:plan", "viewer", users[1])}
@@ -75,6 +83,15 @@ type doc
 	})
 }
 func main() {
+	if os.Getenv("RELGATE_SCALE") == "1" {
+		scale()
+		return
+	}
 	run("direct", "user", tuple.NewTupleKey("doc:plan", "viewer", "user:alice"))
 	run("group", "group#member", tuple.NewTupleKey("group:staff", "member", "user:alice"), tuple.NewTupleKey("doc:plan", "viewer", "group:staff#member"))
+	writes := []*pb.TupleKey{tuple.NewTupleKey("group:g0", "member", "user:alice")}
+	for i := 1; i < 50; i++ {
+		writes = append(writes, tuple.NewTupleKey(fmt.Sprintf("group:g%d", i), "member", fmt.Sprintf("group:g%d#member", i-1)))
+	}
+	run("deep", "group#member", append(writes, tuple.NewTupleKey("doc:plan", "viewer", "group:g49#member"))...)
 }

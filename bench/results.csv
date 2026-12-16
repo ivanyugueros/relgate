@@ -1,91 +1,136 @@
 engine,scenario,round,ns_per_check
-Relgate Rust,direct,1,255.98
-Relgate Rust,direct,2,265.12
-Relgate Rust,direct,3,255.17
-Relgate Rust,direct,4,255.61
-Relgate Rust,direct,5,289.49
-Relgate Rust,direct,6,284.55
-Relgate Rust,direct,7,280.51
-Relgate Rust,direct,8,280.61
-Relgate Rust,direct,9,265.65
-Cedar,direct,1,1457.47
-Cedar,direct,2,1592.94
-Cedar,direct,3,1483.22
-Cedar,direct,4,1598.68
-Cedar,direct,5,1672.87
-Cedar,direct,6,2037.61
-Cedar,direct,7,1653.42
-Cedar,direct,8,1947.55
-Cedar,direct,9,1457.62
-Relgate Rust,group,1,516.02
-Relgate Rust,group,2,414.02
-Relgate Rust,group,3,413.90
-Relgate Rust,group,4,393.36
-Relgate Rust,group,5,441.75
-Relgate Rust,group,6,450.61
-Relgate Rust,group,7,437.89
-Relgate Rust,group,8,471.30
-Relgate Rust,group,9,437.98
-Cedar,group,1,1788.63
-Cedar,group,2,2037.30
-Cedar,group,3,4778.94
-Cedar,group,4,3177.78
-Cedar,group,5,1939.06
-Cedar,group,6,1786.05
-Cedar,group,7,2044.34
-Cedar,group,8,1868.22
-Cedar,group,9,1789.35
-Relgate Go,direct,1,192.77
-Relgate Go,direct,2,206.58
-Relgate Go,direct,3,224.55
-Relgate Go,direct,4,255.44
-Relgate Go,direct,5,210.69
-Relgate Go,direct,6,175.60
-Relgate Go,direct,7,172.13
-Relgate Go,direct,8,194.02
-Relgate Go,direct,9,188.12
-OpenFGA,direct,1,16267.87
-OpenFGA,direct,2,16873.46
-OpenFGA,direct,3,14326.50
-OpenFGA,direct,4,29124.50
-OpenFGA,direct,5,16642.38
-OpenFGA,direct,6,15103.01
-OpenFGA,direct,7,16094.19
-OpenFGA,direct,8,16889.21
-OpenFGA,direct,9,15459.53
-Relgate Go,group,1,263.04
-Relgate Go,group,2,254.10
-Relgate Go,group,3,316.13
-Relgate Go,group,4,255.61
-Relgate Go,group,5,262.57
-Relgate Go,group,6,244.07
-Relgate Go,group,7,250.08
-Relgate Go,group,8,322.41
-Relgate Go,group,9,292.03
-OpenFGA,group,1,32931.13
-OpenFGA,group,2,31707.59
-OpenFGA,group,3,40176.42
-OpenFGA,group,4,30145.67
-OpenFGA,group,5,30343.52
-OpenFGA,group,6,28154.55
-OpenFGA,group,7,39246.41
-OpenFGA,group,8,32082.54
-OpenFGA,group,9,29103.96
-Relgate JVM,direct,1,400.08
-Relgate JVM,direct,2,388.15
-Relgate JVM,direct,3,447.48
-Relgate JVM,direct,4,414.84
-Relgate JVM,direct,5,341.73
-Relgate JVM,direct,6,435.43
-Relgate JVM,direct,7,401.00
-Relgate JVM,direct,8,342.09
-Relgate JVM,direct,9,320.75
-Relgate JVM,group,1,376.51
-Relgate JVM,group,2,479.98
-Relgate JVM,group,3,404.27
-Relgate JVM,group,4,403.45
-Relgate JVM,group,5,397.66
-Relgate JVM,group,6,386.88
-Relgate JVM,group,7,458.46
-Relgate JVM,group,8,416.72
-Relgate JVM,group,9,419.12
+Relgate Rust,direct,1,545.59
+Relgate Rust,direct,2,544.34
+Relgate Rust,direct,3,515.70
+Relgate Rust,direct,4,501.67
+Relgate Rust,direct,5,591.57
+Relgate Rust,direct,6,507.21
+Relgate Rust,direct,7,500.64
+Relgate Rust,direct,8,507.75
+Relgate Rust,direct,9,523.46
+Cedar,direct,1,1682.71
+Cedar,direct,2,1455.34
+Cedar,direct,3,1470.12
+Cedar,direct,4,1424.73
+Cedar,direct,5,2296.95
+Cedar,direct,6,2874.81
+Cedar,direct,7,3335.83
+Cedar,direct,8,2183.30
+Cedar,direct,9,1567.88
+Relgate Rust,group,1,660.95
+Relgate Rust,group,2,679.06
+Relgate Rust,group,3,720.98
+Relgate Rust,group,4,1078.24
+Relgate Rust,group,5,655.62
+Relgate Rust,group,6,602.41
+Relgate Rust,group,7,683.34
+Relgate Rust,group,8,667.04
+Relgate Rust,group,9,695.83
+Cedar,group,1,1887.02
+Cedar,group,2,1720.19
+Cedar,group,3,2088.24
+Cedar,group,4,1967.76
+Cedar,group,5,1700.79
+Cedar,group,6,3055.47
+Cedar,group,7,1804.28
+Cedar,group,8,1670.65
+Cedar,group,9,1609.11
+Relgate Rust,deep,1,11985.34
+Relgate Rust,deep,2,12189.98
+Relgate Rust,deep,3,14214.77
+Relgate Rust,deep,4,12213.71
+Relgate Rust,deep,5,13468.69
+Relgate Rust,deep,6,12402.36
+Relgate Rust,deep,7,13033.31
+Relgate Rust,deep,8,12185.23
+Relgate Rust,deep,9,13969.15
+Cedar,deep,1,1852.40
+Cedar,deep,2,1876.25
+Cedar,deep,3,1715.16
+Cedar,deep,4,1611.96
+Cedar,deep,5,1506.05
+Cedar,deep,6,1478.75
+Cedar,deep,7,1678.84
+Cedar,deep,8,1551.97
+Cedar,deep,9,1530.06
+Relgate Go,direct,1,333.79
+Relgate Go,direct,2,389.95
+Relgate Go,direct,3,395.48
+Relgate Go,direct,4,355.14
+Relgate Go,direct,5,518.97
+Relgate Go,direct,6,431.06
+Relgate Go,direct,7,445.12
+Relgate Go,direct,8,479.70
+Relgate Go,direct,9,436.93
+OpenFGA,direct,1,15472.27
+OpenFGA,direct,2,14658.71
+OpenFGA,direct,3,30897.50
+OpenFGA,direct,4,16316.21
+OpenFGA,direct,5,15961.56
+OpenFGA,direct,6,16271.42
+OpenFGA,direct,7,15711.09
+OpenFGA,direct,8,14512.75
+OpenFGA,direct,9,17223.05
+Relgate Go,group,1,439.08
+Relgate Go,group,2,730.58
+Relgate Go,group,3,661.89
+Relgate Go,group,4,522.78
+Relgate Go,group,5,1393.90
+Relgate Go,group,6,799.51
+Relgate Go,group,7,1096.14
+Relgate Go,group,8,2345.82
+Relgate Go,group,9,1923.98
+OpenFGA,group,1,34598.54
+OpenFGA,group,2,41041.52
+OpenFGA,group,3,40749.93
+OpenFGA,group,4,33717.95
+OpenFGA,group,5,37196.20
+OpenFGA,group,6,45808.66
+OpenFGA,group,7,35815.63
+OpenFGA,group,8,51987.03
+OpenFGA,group,9,41991.39
+Relgate Go,deep,1,5003.90
+Relgate Go,deep,2,4826.31
+Relgate Go,deep,3,8660.92
+Relgate Go,deep,4,4741.89
+Relgate Go,deep,5,4450.96
+Relgate Go,deep,6,3903.11
+Relgate Go,deep,7,4071.12
+Relgate Go,deep,8,4175.55
+Relgate Go,deep,9,4778.80
+OpenFGA,deep,1,491331.58
+OpenFGA,deep,2,538883.94
+OpenFGA,deep,3,1079709.23
+OpenFGA,deep,4,514004.87
+OpenFGA,deep,5,576684.81
+OpenFGA,deep,6,559953.56
+OpenFGA,deep,7,493777.34
+OpenFGA,deep,8,555127.22
+OpenFGA,deep,9,490646.44
+Relgate JVM,direct,1,400.60
+Relgate JVM,direct,2,642.79
+Relgate JVM,direct,3,392.85
+Relgate JVM,direct,4,460.02
+Relgate JVM,direct,5,426.76
+Relgate JVM,direct,6,440.12
+Relgate JVM,direct,7,508.04
+Relgate JVM,direct,8,386.20
+Relgate JVM,direct,9,388.93
+Relgate JVM,group,1,719.64
+Relgate JVM,group,2,533.96
+Relgate JVM,group,3,482.61
+Relgate JVM,group,4,523.52
+Relgate JVM,group,5,474.57
+Relgate JVM,group,6,601.49
+Relgate JVM,group,7,529.09
+Relgate JVM,group,8,488.61
+Relgate JVM,group,9,509.17
+Relgate JVM,deep,1,4214.89
+Relgate JVM,deep,2,4445.49
+Relgate JVM,deep,3,4157.95
+Relgate JVM,deep,4,4328.38
+Relgate JVM,deep,5,4161.57
+Relgate JVM,deep,6,4223.90
+Relgate JVM,deep,7,4336.01
+Relgate JVM,deep,8,4033.72
+Relgate JVM,deep,9,4260.08

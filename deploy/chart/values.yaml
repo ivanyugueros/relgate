@@ -1,0 +1,6 @@
+image: relgate:0.2.0
+policyConfigMap: relgate-policy
+tokenSecret: relgate-token
+replicas: 1
+# Set to the namespace-local workload label authorized to call this service.
+clientLabel: relgate-client

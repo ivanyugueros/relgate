@@ -3,7 +3,10 @@ package relgate
 
 import (
 	"fmt"
+	"sort"
+	"strconv"
 	"strings"
+	"sync"
 )
 
 type Decision struct {
@@ -22,6 +25,9 @@ type Engine struct {
 	edges   map[key][]string
 	derives map[key][]derivation
 	rules   []rule
+	index   map[key][]int
+	model   schema
+	limit   int
 }
 
 func atom(s string) bool {
@@ -45,18 +51,23 @@ func words(line string) []string {
 	}
 	return w
 }
-func parseTests(w []string) ([]test, bool) {
+func parseTests(w []string, typed bool) ([]test, bool) {
 	var out []test
 	join := "when"
 	for len(w) > 0 {
-		if len(w) < 3 || w[0] != join {
+		if typed && join == "and" && w[0] == "or" {
+			out = append(out, test{op: "or"})
+		} else if w[0] != join {
+			return nil, false
+		}
+		if len(w) < 3 {
 			return nil, false
 		}
 		join = "and"
 		if w[1] == "rel" && atom(w[2]) {
 			out = append(out, test{"", "rel", w[2]})
 			w = w[3:]
-		} else if len(w) >= 4 && field(w[1]) && (w[2] == "==" || w[2] == "!=") && (field(w[3]) || atom(w[3]) || entity(w[3])) {
+		} else if len(w) >= 4 && field(w[1]) && (w[2] == "==" || w[2] == "!=" || typed && w[2] != "rel" && w[2] != "or") && (field(w[3]) || atom(w[3]) || entity(w[3]) || typed && (w[2] == "in" || w[2] == "notin")) {
 			out = append(out, test{w[1], w[2], w[3]})
 			w = w[4:]
 		} else {
@@ -68,14 +79,40 @@ func parseTests(w []string) ([]test, bool) {
 
 // Compile validates all policy and tuple lines before returning an engine.
 func Compile(policy, tuples string) (*Engine, error) {
-	e := &Engine{edges: make(map[key][]string), derives: make(map[key][]derivation)}
+	e := &Engine{index: map[key][]int{}, edges: make(map[key][]string), derives: make(map[key][]derivation)}
 	ids := map[string]bool{}
+	body := false
 	for i, l := range strings.Split(policy, "\n") {
 		w := words(l)
 		if len(w) == 0 {
 			continue
 		}
 		err := fmt.Errorf("invalid policy line %d", i+1)
+		if !body {
+			switch w[0] {
+			case "schema":
+				if !e.model.header(w) {
+					return nil, err
+				}
+				continue
+			case "field", "tenant", "relation":
+				if !e.model.declare(w) {
+					return nil, err
+				}
+				continue
+			case "limit":
+				if len(w) != 2 || e.limit != 0 {
+					return nil, err
+				}
+				n, x := strconv.Atoi(w[1])
+				if x != nil || n < 1 || n > 1000000000 || strconv.Itoa(n) != w[1] {
+					return nil, err
+				}
+				e.limit = n
+				continue
+			}
+		}
+		body = true
 		if w[0] == "derive" {
 			if len(w) != 4 && !(len(w) == 6 && w[4] == "from") {
 				return nil, err
@@ -90,6 +127,9 @@ func Compile(policy, tuples string) (*Engine, error) {
 				d.parent = w[5]
 			}
 			k := key{w[1], w[2]}
+			if !e.model.derive(k, d) {
+				return nil, err
+			}
 			e.derives[k] = append(e.derives[k], d)
 			continue
 		}
@@ -97,38 +137,87 @@ func Compile(policy, tuples string) (*Engine, error) {
 			return nil, err
 		}
 		ids[w[1]] = true
-		ts, ok := parseTests(w[4:])
+		ts, ok := parseTests(w[4:], e.model.principal != "")
 		if !ok {
 			return nil, err
 		}
-		e.rules = append(e.rules, rule{w[0], w[1], w[2], w[3], ts})
+		r := rule{w[0], w[1], w[2], w[3], ts}
+		if !e.model.validate(r) {
+			return nil, err
+		}
+		k := key{r.action, r.kind}
+		e.index[k] = append(e.index[k], len(e.rules))
+		e.rules = append(e.rules, r)
 	}
-	for i, l := range strings.Split(tuples, "\n") {
-		w := words(l)
-		if len(w) == 0 {
-			continue
-		}
-		s, r, set := strings.Cut(w[0], "#")
-		if len(w) != 3 || !entity(s) || set && !atom(r) || !atom(w[1]) || !entity(w[2]) {
-			return nil, fmt.Errorf("invalid tuple line %d", i+1)
-		}
-		k := key{w[2], w[1]}
-		e.edges[k] = append(e.edges[k], w[0])
+	if !e.model.validGraph() {
+		return nil, fmt.Errorf("invalid schema")
+	}
+	err := e.eachTuple(tuples, func(k key, subject string) { e.edges[k] = append(e.edges[k], subject) })
+	if err != nil {
+		return nil, err
 	}
 	return e, nil
 }
 
-func (e *Engine) related(p, rel, obj string) bool {
+func (e *Engine) eachTuple(tuples string, apply func(key, string)) error {
+	for i := 1; tuples != ""; i++ {
+		line, rest, _ := strings.Cut(tuples, "\n")
+		tuples = rest
+		w := words(line)
+		if len(w) == 0 {
+			continue
+		}
+		s, r, set := strings.Cut(w[0], "#")
+		if len(w) != 3 || !entity(s) || set && !atom(r) || !atom(w[1]) || !entity(w[2]) || !e.model.tuple(w) {
+			return fmt.Errorf("invalid tuple line %d", i)
+		}
+		apply(key{w[2], w[1]}, w[0])
+	}
+	return nil
+}
+
+// Reuse visited sets for deep walks, dropping large buffers after a request.
+var visitedPool = sync.Pool{New: func() any { return make(map[key]bool) }}
+
+type budget int
+
+func (b *budget) spend() bool {
+	if *b == -1 {
+		return true
+	}
+	if *b <= 0 {
+		return false
+	}
+	*b--
+	return true
+}
+func (e *Engine) related(p, rel, obj string, b *budget) bool {
 	pending := []key{{obj, rel}}
-	seen := map[key]bool{}
+	seen := visitedPool.Get().(map[key]bool)
+	defer func() {
+		if len(seen) <= 256 {
+			for k := range seen {
+				delete(seen, k)
+			}
+			visitedPool.Put(seen)
+		}
+	}()
 	for len(pending) > 0 {
 		k := pending[0]
-		pending = pending[1:]
+		if len(pending) == 1 {
+			pending = pending[:0]
+		} else {
+			pending = pending[1:]
+		}
 		if seen[k] {
 			continue
 		}
 		seen[k] = true
 		for _, s := range e.edges[k] {
+			if !b.spend() {
+				*b = -2
+				return false
+			}
 			if s == p {
 				return true
 			}
@@ -138,11 +227,19 @@ func (e *Engine) related(p, rel, obj string) bool {
 		}
 		kind, _, _ := strings.Cut(k.object, ":")
 		for _, d := range e.derives[key{kind, k.relation}] {
+			if !b.spend() {
+				*b = -2
+				return false
+			}
 			if d.parent == "" {
 				pending = append(pending, key{k.object, d.target})
 				continue
 			}
 			for _, o := range e.edges[key{k.object, d.parent}] {
+				if !b.spend() {
+					*b = -2
+					return false
+				}
 				if !strings.Contains(o, "#") {
 					pending = append(pending, key{o, d.target})
 				}
@@ -154,11 +251,40 @@ func (e *Engine) related(p, rel, obj string) bool {
 
 // Check denies on invalid input or missing attributes in any scoped rule.
 func (e *Engine) Check(principal, action, resource string, attrs map[string]string) Decision {
+	return e.evaluate(principal, action, resource, attrs, nil)
+}
+
+// Explanation includes the scoped rules in source order without copying request values.
+type Explanation struct {
+	Decision
+	Rules []RuleResult
+}
+type RuleResult struct {
+	ID, Effect string
+	Matched    bool
+	Conditions []bool
+}
+
+func (e *Engine) Explain(principal, action, resource string, attrs map[string]string) Explanation {
+	var exp Explanation
+	exp.Decision = e.evaluate(principal, action, resource, attrs, &exp.Rules)
+	return exp
+}
+
+func (e *Engine) evaluate(principal, action, resource string, attrs map[string]string, trace *[]RuleResult) Decision {
 	var d Decision
 	if !entity(principal) || !entity(resource) || !atom(action) {
 		return Decision{Error: "invalid request"}
 	}
+	if err := e.model.request(principal, action, resource, attrs); err != "" {
+		return Decision{Error: err}
+	}
 	kind, _, _ := strings.Cut(resource, ":")
+	b := budget(e.limit)
+	if b == 0 {
+		b = -1
+	}
+	exhausted := Decision{Error: "evaluation limit"}
 	value := func(s string) (string, bool) {
 		switch s {
 		case "principal":
@@ -173,31 +299,70 @@ func (e *Engine) Check(principal, action, resource string, attrs map[string]stri
 		return v, ok
 	}
 	cache := map[string]bool{}
-	for _, r := range e.rules {
-		if r.action != "*" && r.action != action || r.kind != "*" && r.kind != kind {
-			continue
+	var candidates []int
+	for _, k := range []key{{action, kind}, {action, "*"}, {"*", kind}, {"*", "*"}} {
+		bucket := e.index[k]
+		if e.limit > 0 && len(bucket) > e.limit-len(candidates) {
+			return exhausted
 		}
+		candidates = append(candidates, bucket...)
+	}
+	sort.Ints(candidates)
+	for _, idx := range candidates {
+		if !b.spend() {
+			return exhausted
+		}
+		r := e.rules[idx]
+		var result RuleResult
+		if trace != nil {
+			result.ID = r.id
+			result.Effect = r.effect
+		}
+		any := false
 		matched := true
 		for _, t := range r.tests {
+			if !b.spend() {
+				return exhausted
+			}
+			if t.op == "or" {
+				any = any || matched
+				matched = true
+				continue
+			}
+			pass := false
 			if t.op == "rel" {
 				v, ok := cache[t.right]
 				if !ok {
-					v = e.related(principal, t.right, resource)
+					v = e.related(principal, t.right, resource, &b)
+					if b == -2 {
+						return exhausted
+					}
 					cache[t.right] = v
 				}
-				matched = matched && v
+				pass = v
 			} else {
 				left, lok := value(t.left)
 				right, rok := value(t.right)
+				if t.op == "in" || t.op == "notin" {
+					right, rok = t.right, true
+				}
 				if !lok || !rok {
 					d.Error = "missing attribute"
 					matched = false
 				} else {
-					matched = matched && (left == right) == (t.op == "==")
+					pass = compare(left, t.op, right)
 				}
 			}
+			matched = matched && pass
+			if trace != nil {
+				result.Conditions = append(result.Conditions, pass)
+			}
 		}
-		if matched {
+		if trace != nil {
+			result.Matched = matched || any
+			*trace = append(*trace, result)
+		}
+		if matched || any {
 			if r.effect == "permit" {
 				d.Permits = append(d.Permits, r.id)
 			} else {

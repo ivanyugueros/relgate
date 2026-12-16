@@ -1,0 +1,15 @@
+{
+  "name": "relgate",
+  "displayName": "Relgate policies",
+  "publisher": "relgate",
+  "repository": {"type":"git","url":"https://github.com/ivanyugueros/relgate.git"},
+  "version": "0.2.0",
+  "license": "MIT",
+  "engines": {"vscode": "^1.85.0"},
+  "categories": ["Programming Languages","Snippets"],
+  "contributes": {
+    "languages": [{"id":"relgate","aliases":["Relgate"],"extensions":[".rg",".tuples"]}],
+    "grammars": [{"language":"relgate","scopeName":"source.relgate","path":"./grammar.json"}],
+    "snippets": [{"language":"relgate","path":"./snippets.json"}]
+  }
+}

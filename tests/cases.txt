@@ -36,3 +36,33 @@ derive * a b||||reject|||invalid policy line 1
 |user:a viewer doc:d;group:a# viewer doc:d|||reject|||invalid tuple line 2
 |user:a viewer doc:d#bad|||reject|||invalid tuple line 1
 |user:a viewer|||reject|||invalid tuple line 1
+schema user doc read;permit x read doc||user:a read doc:d||allow|x||
+schema user doc read;permit x * *||bot:a read doc:d||deny|||invalid request
+schema user doc read;permit x * *||user:a write doc:d||deny|||invalid request
+schema user doc read;permit x write doc||||reject|||invalid policy line 2
+schema user doc read;forbid x read doc when rel blockd||||reject|||invalid policy line 2
+schema user doc read;relation doc viewer user;permit x read doc when rel viewer|bot:a viewer doc:d|||reject|||invalid tuple line 1
+schema user doc read;relation doc viewer group#member||||reject|||invalid schema
+schema user doc read;relation doc viewer user;derive doc viewer typo||||reject|||invalid policy line 3
+schema user doc read;permit x read doc when context.mfa == true||||reject|||invalid policy line 2
+schema user doc read;field context.mfa bool;permit x read doc when context.mfa == yes||||reject|||invalid policy line 3
+schema user doc read;field context.mfa bool;permit x read doc when context.mfa == true||user:a read doc:d|context.mfa=yes|deny|||invalid attribute
+schema user doc read;field context.level int;permit x read doc when context.level >= 2||user:a read doc:d|context.level=10|allow|x||
+schema user doc read;field context.level int;permit x read doc when context.level < 2||user:a read doc:d|context.level=-1|allow|x||
+schema user doc read;field context.level int;permit x read doc when context.level == 9223372036854775808||||reject|||invalid policy line 3
+schema user doc read;field context.now time;field resource.exp time;permit x * *;forbid f * * when context.now >= resource.exp||user:a read doc:d|context.now=20 resource.exp=20|deny|x|f|
+schema user doc read;field context.now time;field resource.exp int;forbid x * * when context.now >= resource.exp||||reject|||invalid policy line 4
+schema user doc read;field principal.role string;permit x * * when principal.role in admin,staff or principal == user:root||user:a read doc:d|principal.role=staff|allow|x||
+schema user doc read;field principal.role string;permit x * * when principal.role notin admin,staff||user:a read doc:d|principal.role=staff|deny|||
+schema user doc read;field principal.role string;permit x * * when principal == user:a or principal.role in admin,staff||user:a read doc:d||deny|x||missing attribute
+schema user doc read;tenant tenant;permit x * *||user:a read doc:d|principal.tenant=a resource.tenant=b|deny|||tenant mismatch
+schema user doc read;tenant tenant;permit x * *||user:a read doc:d||deny|||tenant mismatch
+schema user doc read;tenant tenant;permit x * *||user:a read doc:d|principal.tenant=a resource.tenant=a|allow|x||
+limit 1;permit a * *;forbid b * *||user:a read doc:d||deny|||evaluation limit
+limit 3;permit a * * when rel v|user:a v doc:d|user:a read doc:d||allow|a||
+limit 3;permit a * * when rel v|group:g#m v doc:d;user:a m group:g|user:a read doc:d||deny|||evaluation limit
+limit 3;permit a * *;forbid f * * when rel blocked|user:a blocked doc:d|user:a read doc:d||deny|||evaluation limit
+limit 0||||reject|||invalid policy line 1
+permit a * *;permit b read *;permit c * doc;permit d read doc||user:a read doc:d||allow|a,b,c,d||
+schema user doc read;permit bad * * when principal or user:a||||reject|||invalid policy line 2
+schema user doc read;relation doc viewer user;permit bad * * when principal rel viewer||||reject|||invalid policy line 3

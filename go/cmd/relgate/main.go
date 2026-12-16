@@ -1,0 +1,174 @@
+// Command relgate validates, formats and tests authorization snapshots.
+package main
+
+import (
+	"encoding/json"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"strings"
+
+	"github.com/ivanyugueros/relgate/go"
+)
+
+func load(path string) (string, error) {
+	if path == "" {
+		return "", nil
+	}
+	if path == "-" {
+		b, err := io.ReadAll(os.Stdin)
+		return string(b), err
+	}
+	b, err := os.ReadFile(path)
+	return string(b), err
+}
+
+func request(engine *relgate.Engine, args []string) (relgate.Explanation, error) {
+	if len(args) < 3 {
+		return relgate.Explanation{}, fmt.Errorf("expected principal action resource [field=value ...]")
+	}
+	attrs := map[string]string{}
+	for _, pair := range args[3:] {
+		k, v, ok := strings.Cut(pair, "=")
+		_, dup := attrs[k]
+		if !ok || k == "" || dup {
+			return relgate.Explanation{}, fmt.Errorf("invalid or duplicate attribute %q", k)
+		}
+		attrs[k] = v
+	}
+	return engine.Explain(args[0], args[1], args[2], attrs), nil
+}
+
+func run(args []string) (int, error) {
+	if len(args) == 0 {
+		return 2, fmt.Errorf("usage: relgate validate|check|explain|test|fmt -policy FILE [-tuples FILE] [-json FILE] [args] or relgate import-cedar|import-openfga FILE")
+	}
+	cmd := args[0]
+	if cmd == "import-cedar" || cmd == "import-openfga" {
+		if len(args) != 2 {
+			return 2, fmt.Errorf("expected one file")
+		}
+		in, err := load(args[1])
+		if err != nil {
+			return 2, err
+		}
+		convert := relgate.ImportTuples
+		if cmd == "import-cedar" {
+			convert = relgate.ImportCedar
+		}
+		out, err := convert(in)
+		if err != nil {
+			return 2, err
+		}
+		fmt.Print(out)
+		return 0, nil
+	}
+	f := flag.NewFlagSet(cmd, flag.ContinueOnError)
+	policy := f.String("policy", "", "policy file")
+	tuples := f.String("tuples", "", "tuple file")
+	snapshot := f.String("json", "", "v1 JSON snapshot")
+	if err := f.Parse(args[1:]); err != nil {
+		return 2, err
+	}
+	if (*snapshot == "") == (*policy == "") || *snapshot != "" && *tuples != "" {
+		return 2, fmt.Errorf("choose -policy with optional -tuples, or -json")
+	}
+	p, err := load(*policy)
+	if err != nil {
+		return 2, err
+	}
+	var e *relgate.Engine
+	if *snapshot != "" {
+		doc, x := load(*snapshot)
+		if x != nil {
+			return 2, x
+		}
+		e, err = relgate.CompileJSON(doc)
+	} else {
+		t, x := load(*tuples)
+		if x != nil {
+			return 2, x
+		}
+		e, err = relgate.Compile(p, t)
+	}
+	if err != nil {
+		return 2, err
+	}
+	switch cmd {
+	case "validate":
+		if f.NArg() != 0 {
+			return 2, fmt.Errorf("unexpected arguments")
+		}
+		fmt.Println("valid")
+	case "fmt":
+		if *policy == "" || f.NArg() != 0 {
+			return 2, fmt.Errorf("fmt expects -policy")
+		}
+		for _, line := range strings.Split(strings.TrimRight(p, "\n"), "\n") {
+			line = strings.Trim(line, " \r\t")
+			if !strings.HasPrefix(line, "//") {
+				line = strings.Join(strings.Fields(line), " ")
+			}
+			fmt.Println(line)
+		}
+	case "check", "explain":
+		d, err := request(e, f.Args())
+		if err != nil {
+			return 2, err
+		}
+		var out any = d.Decision
+		if cmd == "explain" {
+			out = d
+		}
+		if err = json.NewEncoder(os.Stdout).Encode(out); err != nil {
+			return 2, err
+		}
+		if d.Error != "" {
+			return 2, fmt.Errorf("%s", d.Error)
+		}
+		if !d.Allowed {
+			return 1, nil
+		}
+	case "test":
+		if f.NArg() != 1 {
+			return 2, fmt.Errorf("expected cases file")
+		}
+		cases, err := load(f.Arg(0))
+		if err != nil {
+			return 2, err
+		}
+		count := 0
+		for i, line := range strings.Split(cases, "\n") {
+			w := strings.Fields(line)
+			if len(w) == 0 || strings.HasPrefix(w[0], "//") {
+				continue
+			}
+			if w[0] != "allow" && w[0] != "deny" {
+				return 2, fmt.Errorf("invalid case line %d", i+1)
+			}
+			d, err := request(e, w[1:])
+			if err != nil {
+				return 2, err
+			}
+			if d.Error != "" || d.Allowed != (w[0] == "allow") {
+				return 1, fmt.Errorf("case line %d failed: %+v", i+1, d)
+			}
+			count++
+		}
+		if count == 0 {
+			return 2, fmt.Errorf("no test cases")
+		}
+		fmt.Printf("%d cases passed\n", count)
+	default:
+		return 2, fmt.Errorf("unknown command %q", cmd)
+	}
+	return 0, nil
+}
+func main() {
+	code, err := run(os.Args[1:])
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+	}
+	os.Exit(code)
+}
