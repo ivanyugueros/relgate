@@ -44,6 +44,30 @@ Preparation suits repeated reads of a small number of stable relations. These me
 
 The deep Rust run also sends 100,000 checks through four workers. One producer keeps 4 or 1,000 requests outstanding with a queue of the same capacity. Latency includes request creation, queueing and waiting for earlier replies in submission order. At 4 outstanding, p99 fell from 270 to 75 µs with preparation. At 1,000 outstanding it fell from 19.44 to 1.50 ms. Use a small queue when tail latency matters.
 
+## Selective invalidation
+
+We compared [rebuilding every index](https://github.com/ivanyugueros/relgate/commit/6eb5c6d) with [tracking dependencies](https://github.com/ivanyugueros/relgate/commit/8f3f9fd) using identical churn drivers. Both snapshots contain 100,000 rules, one million tuples and two prepared viewer indexes with a 100,000-unit cap. A membership change affects the first document via 50 groups. The second document has 10,000 direct viewers. In the shared scenario, the second document also inherits from the same group.
+
+Each process alternates 500 revocations with 500 restorations, verifies the first document after every write and measures 20,000 checks separately. Shared conformance tests compare both documents against fresh traversal after each update on a smaller graph. We alternate binary order between trials. The table shows the median of three process medians in µs. Lower is faster.
+
+| Runtime | Independent, rebuild all | Independent, selective | Shared, rebuild all | Shared, selective |
+| --- | ---: | ---: | ---: | ---: |
+| Rust | 1,250.508 | 70.955 | 1,360.976 | 1,467.048 |
+| Go | 978.176 | 42.833 | 989.333 | 1,111.232 |
+| JVM | 429.755 | 110.564 | 734.216 | 630.191 |
+
+[All three trials](invalidation.csv) include compile time, peak RSS (KiB), throughput and latency in ns. No warmup was discarded. This Linux container had a four-CPU quota on AMD EPYC 9V74, Rust 1.85.1, Go 1.26.12 with GOMAXPROCS=4 and OpenJDK 21 with a 4 GiB heap limit. Runtime startup, GC, hash distribution and host load vary. Read the distributions before choosing an index.
+
+To reproduce on Linux, run these commands from the repository root with the benchmark dependencies installed. Use a fresh directory for the baseline.
+
+```sh
+git worktree add --detach ../relgate-before 6eb5c6d
+make -C ../relgate-before -f "$PWD/Makefile" churn-tools
+make invalidation BASELINE=../relgate-before
+```
+
+The runner writes `build/invalidation.csv`. Review the results before replacing the published CSV and regenerating the figures with `python3 bench/charts.py`.
+
 ## Large Relgate snapshot
 
 This earlier baseline at `8559377` predates the partitioned tuple index and prepared lookups.

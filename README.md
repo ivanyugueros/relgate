@@ -214,6 +214,16 @@ In the original single-index benchmark with 10,000 direct viewers and a nested g
 
 [Revocation tests and latency tables](bench/README.md#revocations-and-queued-checks) · [Raw measurements](bench/churn.csv) · [Reproduce the benchmarks](bench/README.md#reproduce)
 
+### When can an update skip work?
+
+We changed one group membership while a second document had 10,000 direct viewers. When that document was independent, reusing its index cut median update time from 1,251 to 71 µs in Rust, 978 to 43 µs in Go and 430 to 111 µs on the JVM.
+
+When both documents inherited access through the group, both indexes needed rebuilding. Median latency rose 8% in Rust and 12% in Go and fell 14% on the JVM. Results varied across trials. Measure your own graph before enabling preparation.
+
+![Median update latency for independent and shared indexes in Rust, Go and the JVM. All three engines saved time when the wide index was independent.](docs/assets/invalidation.svg)
+
+[Method and results](bench/README.md#selective-invalidation) · [Raw measurements](bench/invalidation.csv)
+
 ## Mapping existing systems
 
 | Source | Relgate representation |

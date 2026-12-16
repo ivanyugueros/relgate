@@ -21,7 +21,7 @@ def label(x, y, value, size=16, color=INK, anchor="start", weight=400):
 
 
 RUNTIMES = ("Rust", "Go", "JVM")
-COLORS = {"On demand": INK, "Prepared": YELLOW, "Cedar": DAY["line-strong"], "OpenFGA": "url(#stripe)"}
+COLORS = {"Rebuild all": INK, "Selective": YELLOW, "On demand": INK, "Prepared": YELLOW, "Cedar": DAY["line-strong"], "OpenFGA": "url(#stripe)"}
 
 
 def chart(name, title, subtitle, panels):
@@ -83,15 +83,15 @@ def chart(name, title, subtitle, panels):
                 raise ValueError(f"{value} outside chart scale")
             slot = 766 / len(bars)
             center = 88 + (j + 0.5) * slot
-            if key in ("On demand", "Prepared"):
+            if key in ("On demand", "Prepared", "Rebuild all", "Selective"):
                 center = 88 + (2 * (j // 2) + 1) * slot
-            x = center + {"On demand": -39, "Prepared": 39}.get(key, 0)
+            x = center + {"On demand": -39, "Prepared": 39, "Rebuild all": -39, "Selective": 39}.get(key, 0)
             h = 134 * float(value) / maximum
             svg.append(f'<rect class="bar" x="{x-30:.2f}" y="{-h:.4f}" width="60" '
                        f'height="{h:.4f}" fill="{COLORS[key]}"/>')
             labels.append(label(f"{x:.2f}", f"{base-h-7:.2f}", f"{value:.3f}", 14,
                                 anchor="middle", weight=700))
-            if key != "Prepared":
+            if key not in ("Prepared", "Selective"):
                 labels.append(label(f"{center:.2f}", base+22, caption, 15, anchor="middle", weight=700))
         svg.append('</g></g>')
         svg.extend(labels)
@@ -140,6 +140,28 @@ def updates():
     chart("updates", "Reads and writes on a wide graph", "1 million tuples · 10,000 direct viewers", panels)
 
 
+def invalidation():
+    data = defaultdict(list)
+    with (HERE / "invalidation.csv").open() as f:
+        for row in csv.DictReader(f):
+            if row["operation"] == "update":
+                key = row["scenario"], row["engine"], row["version"]
+                data[key].append(Decimal(row["p50_ns"]) / 1000)
+    panels = []
+    for scenario, heading in [("independent", "Only the narrow index depends on the group"),
+                              ("shared", "Both indexes depend on the group")]:
+        bars = []
+        for runtime in RUNTIMES:
+            for version, label in [("before", "Rebuild all"), ("after", "Selective")]:
+                values = data[scenario, runtime, version]
+                if len(values) != 3:
+                    raise ValueError(f"Expected three trials for {scenario} {runtime} {version}")
+                bars.append((runtime, label, median(values)))
+        panels.append((heading, 1800, bars))
+    chart("invalidation", "Median update latency", "1 million tuples · 2 prepared indexes · 3 trials", panels)
+
+
 if __name__ == "__main__":
     comparison()
     updates()
+    invalidation()
