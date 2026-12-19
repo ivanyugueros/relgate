@@ -1,0 +1,34 @@
+schema X { principal User {} resource Doc {} actions Doc { read }
+schema X { principal User {} resource Doc {} }
+schema X { principal User {} principal User {} resource Doc {} actions Doc { read } }
+schema X { principal User {} resource User {} actions User { read } }
+schema X { principal User { team: String team: Integer } resource Doc {} actions Doc { read } }
+schema X { principal User { level: Number } resource Doc {} actions Doc { read } }
+schema X { principal User {} resource Doc {} actions Doc { read read } }
+schema X { principal User {} resource Doc {} actions Doc { read } actions Missing { edit } }
+schema X { principal User {} resource Doc { relations { owner: Unknown } } actions Doc { read } }
+schema X { principal User {} resource Doc { relations { owner: User | User } } actions Doc { read } }
+schema X { principal User {} resource Doc { relations { owner: Doc.missing } } actions Doc { read } }
+schema X { principal User {} resource Doc { permissions { read: missing } } }
+schema X { principal User {} resource Doc { relations { owner: User } permissions { owner: owner } } }
+schema X { principal User {} resource Doc {} actions Doc { read } } role Admin { inherits Missing }
+schema X { principal User {} resource Doc {} actions Doc { read } } role Admin { inherits Staff } role Staff { inherits Admin }
+schema X { principal User {} resource Doc {} actions Doc { read } } role Admin { permissions { Doc: [edit] } }
+schema X { principal User {} resource Doc {} actions Doc { read } } role Admin { permissions { Doc: [read, read] } }
+schema X { principal User {} resource Doc {} actions Doc { read } } policy p { permit Unknown to read on Doc }
+schema X { principal User {} resource Doc {} actions Doc { read } } policy p { permit User to edit on Doc }
+schema X { principal User {} resource Doc {} actions Doc { read } } policy p { permit User to read on Doc } policy p { forbid User to read on Doc }
+schema X { principal User {} resource Doc {} actions Doc { read } } policy p { permit User to read on Doc when {} }
+schema X { principal User {} resource Doc {} actions Doc { read } } policy p { permit User to read on Doc when { principal in resource.owner } }
+schema X { principal User { suspended: Boolean } principal Bot {} resource Doc {} actions Doc { read } } policy p { forbid * to read on Doc when { principal.suspended } }
+schema X { principal User {} resource Doc { amount: Decimal } actions Doc { read } } policy p { permit User to read on Doc when { resource.amount <= 1.0000001 } }
+schema X { principal User { count: Integer } resource Doc { amount: Decimal } actions Doc { read } } policy p { permit User to read on Doc when { resource.amount <= principal.count } }
+schema X { principal User {} resource Doc {} actions Doc { read } } policy p { permit User to read on Doc when { principal.__role == Admin } }
+schema X { principal User {} resource Doc {} actions Doc { read } } policy p { permit User to read on Doc } trailing
+schema X { principal User { team: String } resource Doc {} actions Doc { read } } policy p { permit User to read on Doc when { principal.team == 0.1 } }
+schema X { principal User { team: String } resource Doc {} actions Doc { read } } policy p { permit User to read on Doc when { principal.team } }
+schema X { principal User {} resource Doc {} actions Doc { read } context { valid: Boolean } context { time: DateTime } }
+schema X { principal User {} resource Group { relations { member: User } } resource Doc {} actions Doc { read } prepare Group:staff member 100 }
+schema X { principal User {} resource Doc { amount: Decimal } actions Doc { read } } policy p { permit User to read on Doc when { resource.amount in [1, 2] } }
+schema X { principal User {} resource Doc {} actions Doc { read } limit 0 }
+schema X { principal User {} resource Doc {} actions Doc { read } limit 1000000001 }

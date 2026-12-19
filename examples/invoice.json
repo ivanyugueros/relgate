@@ -1,0 +1,16 @@
+{
+  "principal": {
+    "type": "Employee",
+    "id": "1042",
+    "department": "finance",
+    "suspended": false
+  },
+  "action": "approve",
+  "resource": {
+    "type": "Invoice",
+    "id": "2026-001",
+    "department": "finance",
+    "amount": 8500.75
+  },
+  "context": { "mfa": true }
+}

@@ -3,6 +3,18 @@ use serde::Deserialize;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct BlockSnapshot {
+    version: String,
+    tokens: Vec<Token>,
+    tuples: Vec<Tuple>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Token {
+    value: String,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Snapshot {
     version: String,
     declarations: Option<Vec<Declaration>>,
@@ -128,10 +140,19 @@ fn valid_object(v: &serde_json::Value) -> bool {
     })
 }
 impl Engine {
-    /// Compile one JSON document containing rules, derivations and tuples.
+    /// Compile a legacy v1, typed v2 or tokenized block v3 snapshot.
     pub fn compile_json(source: &str) -> Result<Self, String> {
-        if !valid_object(&serde_json::from_str(source).map_err(|e| e.to_string())?) {
+        let input: serde_json::Value = serde_json::from_str(source).map_err(|e| e.to_string())?;
+        if !valid_object(&input) {
             return Err("expected objects with token strings or arrays of objects".into());
+        }
+        if input.get("version").and_then(|v| v.as_str()) == Some("3") {
+            let doc: BlockSnapshot = serde_json::from_str(source).map_err(|e| e.to_string())?;
+            if doc.version != "3" {
+                return Err("unsupported version".into());
+            }
+            return super::blocks::compile_tokens(doc.tokens.iter().map(|t| t.value.as_str()))?
+                .bind(&tuple_lines(doc.tuples));
         }
         let doc: Snapshot = serde_json::from_str(source).map_err(|e| e.to_string())?;
         let typed = doc.version == "2";
@@ -139,7 +160,7 @@ impl Engine {
             return Err("unsupported version".into());
         }
         let mut policy = String::new();
-        let mut tuples = String::new();
+
         if let Some(decl) = doc.declarations {
             if !decl.iter().any(|d| matches!(d, Declaration::Schema { .. })) {
                 return Err("missing schema".into());
@@ -189,9 +210,14 @@ impl Engine {
             }
             policy.push('\n');
         }
-        for t in doc.tuples {
-            tuples.push_str(&format!("{} {} {}\n", t.user, t.relation, t.object))
-        }
-        Self::compile(&policy, &tuples)
+        super::Policy::compile_lines(&policy)?.bind(&tuple_lines(doc.tuples))
     }
+}
+
+fn tuple_lines(rows: Vec<Tuple>) -> String {
+    let mut tuples = String::new();
+    for t in rows {
+        tuples.push_str(&format!("{} {} {}\n", t.user, t.relation, t.object))
+    }
+    tuples
 }

@@ -1,0 +1,8 @@
+allow Employee:1042 approve Invoice:2026-001 principal.department=finance principal.suspended=false resource.department=finance resource.amount=8500.75 context.mfa=true
+deny Employee:1042 approve Invoice:2026-001 principal.department=finance principal.suspended=false resource.department=finance resource.amount=10000.01 context.mfa=true
+deny Employee:1042 approve Invoice:2026-001 principal.department=finance principal.suspended=true resource.department=finance resource.amount=8500.75 context.mfa=true
+allow Employee:1042 read Invoice:2026-001 principal.role=FinanceManager principal.suspended=false
+allow Employee:2087 read Invoice:2026-001 principal.suspended=false
+allow ServiceAccount:ledger read Invoice:2026-001
+allow ServiceAccount:worker process Payment:927 principal.application=settlement context.timestamp=100 resource.expires=101
+deny ServiceAccount:worker process Payment:927 principal.application=settlement context.timestamp=101 resource.expires=101

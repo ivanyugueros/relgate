@@ -27,3 +27,8 @@
 {"version":"1","declarations":[],"derivations":[],"rules":[],"tuples":[]}
 {"version":"1","derivations":[],"rules":[],"tuples":[{"user":"user:1042","relation":"member","object":"group:staff","object":"group:other"}]}
 {"version":"2","declarations":[{"kind":"schema","principal":"user","resource":"doc","actions":"read"},{"kind":"field","path":"context.mfa","type":"bool","type":"int"}],"derivations":[],"rules":[],"tuples":[]}
+{"version":"3","tokens":[],"tuples":[]}
+{"version":"3","tokens":[{"value":"permit"},{"value":"p"},{"value":"read"},{"value":"Doc"}],"tuples":[]}
+{"version":"3","tokens":[{"value":"schema X"},{"value":"{"},{"value":"principal"},{"value":"User"},{"value":"{"},{"value":"}"},{"value":"resource"},{"value":"Doc"},{"value":"{"},{"value":"}"},{"value":"actions"},{"value":"Doc"},{"value":"{"},{"value":"read"},{"value":"}"},{"value":"}"}],"tuples":[]}
+{"version":"3","tokens":[{"value":"schema"},{"value":"X","value":"Y"},{"value":"{"},{"value":"principal"},{"value":"User"},{"value":"{"},{"value":"}"},{"value":"resource"},{"value":"Doc"},{"value":"{"},{"value":"}"},{"value":"actions"},{"value":"Doc"},{"value":"{"},{"value":"read"},{"value":"}"},{"value":"}"}],"tuples":[]}
+{"version":"3","tokens":[{"value":"schema"},{"value":"X{"},{"value":"principal"},{"value":"User"},{"value":"{"},{"value":"}"},{"value":"resource"},{"value":"Doc"},{"value":"{"},{"value":"}"},{"value":"actions"},{"value":"Doc"},{"value":"{"},{"value":"read"},{"value":"}"},{"value":"}"}],"tuples":[]}

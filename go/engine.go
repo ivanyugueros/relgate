@@ -26,12 +26,14 @@ type rule struct {
 type Policy struct{ data policyData }
 
 type policyData struct {
-	derives map[key][]derivation
-	rules   []rule
-	index   map[key][]int
-	model   schema
-	limit   int
-	plans   map[key]int
+	roleMembers map[string]map[string]bool
+	blocks      map[key]*blockPlan
+	derives     map[key][]derivation
+	rules       []rule
+	index       map[key][]int
+	model       schema
+	limit       int
+	plans       map[key]int
 }
 
 // Engine binds an immutable compiled policy to one relationship snapshot.
@@ -100,6 +102,9 @@ func Compile(policy, tuples string) (*Engine, error) {
 
 // CompilePolicy validates and indexes trusted text once for repeated data bindings.
 func CompilePolicy(policy string) (*Policy, error) {
+	if IsBlockPolicy(policy) {
+		return compileBlocks(policy)
+	}
 	e := policyData{index: map[key][]int{}, derives: make(map[key][]derivation)}
 	ids := map[string]bool{}
 	body := false
@@ -398,7 +403,26 @@ func (e *Engine) evaluate(principal, action, resource string, attrs map[string]s
 	if !entity(principal) || !entity(resource) || !atom(action) {
 		return Decision{Error: "invalid request"}
 	}
-	if err := e.model.request(principal, action, resource, attrs); err != "" {
+	model, index, rules := &e.model, e.index, e.rules
+	var plan *blockPlan
+	if e.blocks != nil {
+		plan = e.blocks[key{kind(principal), kind(resource)}]
+		if plan == nil {
+			return Decision{Error: "invalid request"}
+		}
+		model, index, rules = &plan.model, plan.index, plan.rules
+	}
+	if err := model.requestScope(principal, action, resource, attrs); err != "" {
+		return Decision{Error: err}
+	}
+	if plan != nil {
+		var ok bool
+		attrs, ok = plan.attributes(attrs)
+		if !ok {
+			return Decision{Error: "invalid attribute"}
+		}
+	}
+	if err := model.validateAttrs(attrs); err != "" {
 		return Decision{Error: err}
 	}
 	kind, _, _ := strings.Cut(resource, ":")
@@ -423,7 +447,7 @@ func (e *Engine) evaluate(principal, action, resource string, attrs map[string]s
 	cache := map[string]bool{}
 	var candidates []int
 	for _, k := range []key{{action, kind}, {action, "*"}, {"*", kind}, {"*", "*"}} {
-		bucket := e.index[k]
+		bucket := index[k]
 		if e.limit > 0 && len(bucket) > e.limit-len(candidates) {
 			return exhausted
 		}
@@ -434,7 +458,7 @@ func (e *Engine) evaluate(principal, action, resource string, attrs map[string]s
 		if !b.spend() {
 			return exhausted
 		}
-		r := e.rules[idx]
+		r := rules[idx]
 		var result RuleResult
 		if trace != nil {
 			result.ID = r.id
@@ -452,7 +476,9 @@ func (e *Engine) evaluate(principal, action, resource string, attrs map[string]s
 				continue
 			}
 			pass := false
-			if t.op == "rel" {
+			if t.op == "role" {
+				pass = e.roleMembers[t.right][attrs["principal.role"]]
+			} else if t.op == "rel" {
 				v, ok := cache[t.right]
 				if !ok {
 					v = e.related(principal, t.right, resource, &b)

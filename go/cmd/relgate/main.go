@@ -40,7 +40,10 @@ func parseRequest(args []string) (relgate.Request, error) {
 	return relgate.Request{Principal: args[0], Action: args[1], Resource: args[2], Attrs: attrs}, nil
 }
 
-func batch(engine *relgate.Engine, source string, out io.Writer) (int, error) {
+func parseBatch(source string) ([]relgate.Request, error) {
+	if strings.HasPrefix(strings.TrimSpace(source), "[") {
+		return jsonRequests(source, true)
+	}
 	var requests []relgate.Request
 	for i, line := range strings.Split(source, "\n") {
 		fields := strings.Fields(line)
@@ -49,9 +52,17 @@ func batch(engine *relgate.Engine, source string, out io.Writer) (int, error) {
 		}
 		r, err := parseRequest(fields)
 		if err != nil {
-			return 2, fmt.Errorf("request line %d: %w", i+1, err)
+			return nil, fmt.Errorf("request line %d: %w", i+1, err)
 		}
 		requests = append(requests, r)
+	}
+	return requests, nil
+}
+
+func batch(engine *relgate.Engine, source string, out io.Writer) (int, error) {
+	requests, err := parseBatch(source)
+	if err != nil {
+		return 2, err
 	}
 	if len(requests) == 0 {
 		return 2, fmt.Errorf("empty request file")
@@ -122,7 +133,7 @@ func translate(args []string) (string, error) {
 
 func run(args []string) (int, error) {
 	if len(args) == 0 {
-		return 2, fmt.Errorf("usage: relgate validate|check|evaluate|batch|explain|test|fmt|to-json|to-json-v1|to-policy|to-tuples -policy FILE [-tuples FILE] [-json FILE] [args] or relgate import-cedar|import-openfga FILE or relgate import-model FILE PRINCIPAL_TYPE RESOURCE_TYPE")
+		return 2, fmt.Errorf("usage: relgate validate|lint|migrate|check|evaluate|batch|explain|test|fmt|to-json|to-json-v1|to-policy|to-tuples -policy FILE [-tuples FILE] [-json FILE] [args] or relgate import-cedar|import-openfga FILE or relgate import-model FILE PRINCIPAL_TYPE RESOURCE_TYPE")
 	}
 	cmd := args[0]
 	if cmd == "compatibility" || strings.HasPrefix(cmd, "import-") {
@@ -153,7 +164,7 @@ func run(args []string) (int, error) {
 	f := flag.NewFlagSet(cmd, flag.ContinueOnError)
 	policy := f.String("policy", "", "policy file")
 	tuples := f.String("tuples", "", "tuple file")
-	snapshot := f.String("json", "", "v1 or v2 JSON snapshot")
+	snapshot := f.String("json", "", "v1, v2 or v3 JSON snapshot")
 	if err := f.Parse(args[1:]); err != nil {
 		return 2, err
 	}
@@ -179,6 +190,12 @@ func run(args []string) (int, error) {
 				return 2, x
 			}
 			if cmd == "to-policy" {
+				if relgate.IsBlockPolicy(policy) {
+					policy, x = relgate.FormatBlocks(policy)
+					if x != nil {
+						return 2, x
+					}
+				}
 				fmt.Print(policy)
 			} else {
 				fmt.Print(tuples)
@@ -191,12 +208,28 @@ func run(args []string) (int, error) {
 		if x != nil {
 			return 2, x
 		}
+		if cmd == "migrate" {
+			if f.NArg() != 0 {
+				return 2, fmt.Errorf("unexpected arguments")
+			}
+			data, x := relgate.MigrateBlocks(p, t)
+			if x != nil {
+				return 2, x
+			}
+			fmt.Print(data)
+			return 0, nil
+		}
 		if cmd == "to-json" || cmd == "to-json-v1" {
 			if f.NArg() != 0 {
 				return 2, fmt.Errorf("unexpected arguments")
 			}
 			encode := relgate.TypedJSON
-			if cmd == "to-json-v1" {
+			if relgate.IsBlockPolicy(p) {
+				if cmd == "to-json-v1" {
+					return 2, fmt.Errorf("v1 cannot represent block policies")
+				}
+				encode = relgate.BlockJSON
+			} else if cmd == "to-json-v1" {
 				encode = relgate.LegacyJSON
 			}
 			data, x := encode(p, t)
@@ -212,6 +245,18 @@ func run(args []string) (int, error) {
 		return 2, err
 	}
 	switch cmd {
+	case "lint":
+		if *policy == "" || f.NArg() != 0 {
+			return 2, fmt.Errorf("lint expects -policy")
+		}
+		warnings, err := relgate.LintPolicy(p)
+		if err != nil {
+			return 2, err
+		}
+		for _, w := range warnings {
+			fmt.Fprintln(os.Stderr, "warning:", w)
+		}
+		fmt.Println("valid")
 	case "validate":
 		if f.NArg() != 0 {
 			return 2, fmt.Errorf("unexpected arguments")
@@ -220,6 +265,14 @@ func run(args []string) (int, error) {
 	case "fmt":
 		if *policy == "" || f.NArg() != 0 {
 			return 2, fmt.Errorf("fmt expects -policy")
+		}
+		if relgate.IsBlockPolicy(p) {
+			data, x := relgate.FormatBlocks(p)
+			if x != nil {
+				return 2, x
+			}
+			fmt.Print(data)
+			return 0, nil
 		}
 		for _, line := range strings.Split(strings.TrimRight(p, "\n"), "\n") {
 			line = strings.Trim(line, " \r\t")
@@ -238,7 +291,7 @@ func run(args []string) (int, error) {
 		}
 		return batch(e, data, os.Stdout)
 	case "check", "evaluate", "explain":
-		r, err := parseRequest(f.Args())
+		r, err := requestArgs(f.Args())
 		if err != nil {
 			return 2, err
 		}

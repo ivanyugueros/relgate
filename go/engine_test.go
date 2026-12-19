@@ -26,7 +26,7 @@ func TestConformance(t *testing.T) {
 		if doc, ok := strings.CutPrefix(w[0], "json:"); ok {
 			e, err = CompileJSON(doc)
 		} else {
-			e, err = Compile(strings.ReplaceAll(w[0], ";", "\n"), strings.ReplaceAll(w[1], ";", "\n"))
+			e, err = Compile(strings.NewReplacer(";", "\n", "~", "|").Replace(w[0]), strings.ReplaceAll(w[1], ";", "\n"))
 		}
 		var got string
 		if err != nil {
@@ -191,6 +191,18 @@ func TestPinnedReaders(t *testing.T) {
 		}
 		if err := store.Update("", grant); err != nil {
 			t.Fatal(err)
+		}
+	}
+}
+
+func TestInvalidBlocks(t *testing.T) {
+	data, err := os.ReadFile("../tests/invalid-blocks.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, src := range strings.Split(strings.TrimSpace(string(data)), "\n") {
+		if _, err := CompilePolicy(src); err == nil {
+			t.Errorf("accepted invalid block line %d: %s", i+1, src)
 		}
 	}
 }

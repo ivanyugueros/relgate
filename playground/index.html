@@ -7,11 +7,14 @@ body{margin:0;background:var(--ground);color:var(--ink);font:15px/1.5 var(--font
 main{max-width:1200px;margin:auto;padding:20px 24px}
 header,nav,.row,.top,.brand,.verdict{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 header,.top{justify-content:space-between}
+header .row{display:flex}
 header{border-bottom:4px solid var(--yellow);padding-bottom:16px}
 .brand{font-size:26px;font-weight:bold;letter-spacing:-1.3px}.brand img{width:42px}
 h1,h2,p{margin:0}h1{font-size:18px;font-weight:400;letter-spacing:-.4px;border-left:1px solid var(--line);padding-left:12px}
 h2{font-size:18px;letter-spacing:-.6px}
-nav{margin:20px 0;gap:8px}nav #reset{margin-left:auto}
+nav{margin:20px 0;gap:16px}nav #reset{margin-left:auto}
+nav label{display:flex;align-items:center;gap:8px;flex:none}nav select{padding:9px}
+@media(max-width:600px){nav label{width:100%;justify-content:space-between}nav select{max-width:76%}}
 small,summary{font-size:13px;color:var(--ink-soft)}
 button,input,textarea,select{font:14px var(--font-sans);background:var(--ground);color:var(--ink);border:1px solid var(--line-strong);border-radius:4px;padding:9px 12px}
 button,summary,select{cursor:pointer;font-weight:bold}
@@ -19,7 +22,7 @@ button:hover,button[aria-pressed=true]{background:var(--ink);color:var(--ground)
 :focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 section{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px}
 section>div{min-width:0}article{padding:18px;border:1px solid var(--line);border-radius:6px;margin-bottom:16px}
-.top{margin-bottom:14px}.top button,select{font-size:13px;padding:6px 9px}
+.top{margin-bottom:14px}.top .row{display:flex;gap:6px;max-width:100%}#jump{max-width:min(210px,100%)}.top button,.top select{font-size:13px;padding:6px 9px}
 label{display:block;font-size:13px;font-weight:bold;flex:1;min-width:90px}
 input,textarea,pre,code,.edge{font:14px/22px var(--font-mono)}
 input,textarea{width:100%;margin-top:5px;display:block;padding:7px 9px}
@@ -54,20 +57,29 @@ table{width:100%;text-align:left}td input{min-width:135px}details{margin-top:12p
 <body><main>
 <header><div class="brand"><img alt="" src="@@LOGO@@">Relgate<h1>Policy playground</h1></div>
 <div class="row"><small>Offline · Go WebAssembly</small><button id="theme" aria-pressed="false">Night mode</button></div></header>
-<nav aria-label="Example requests"><button data-case="inherited">Inherited access · Allow</button><button data-case="blocked">Explicit block · Deny</button><button data-case="expired">Expired document · Deny</button><button id="reset">Reset example</button></nav>
-<section><div><article><div class="top"><h2><label class="heading" for="policy">Policy</label></h2><select id="format" aria-label="Policy format" disabled><option value="text">Typed text</option><option value="json">JSON v2</option></select></div>
-<div class="editor"><pre id="highlight" aria-hidden="true"></pre><textarea id="policy" spellcheck="false" wrap="off" rows="21">@@POLICY@@</textarea></div></article>
+<nav aria-label="Example requests">
+<label>Example<select id="example">
+<option value="billing">Billing · Blocks</option>
+<option value="documents">Documents · Blocks</option>
+<option value="typed">Documents · Typed text</option>
+</select></label>
+<label>Request<select id="preset"></select></label>
+<button id="reset">Reset example</button></nav>
+<section><div><article><div class="top"><h2><label class="heading" for="policy">Policy</label></h2>
+<div class="row"><select id="jump" aria-label="Jump to declaration" hidden></select>
+<select id="format" aria-label="Policy format" disabled><option value="text">Policy text</option><option value="json">JSON snapshot</option></select></div></div>
+<div class="editor"><pre id="highlight" aria-hidden="true"></pre><textarea id="policy" spellcheck="false" wrap="off" rows="21"></textarea></div></article>
 <article id="tuplePanel"><div class="top"><h2><label class="heading" for="tuples">Relationship tuples</label></h2><button id="replay">Replay relationships</button></div>
-<textarea id="tuples" aria-label="Subject, relation and object per row" spellcheck="false" wrap="off" rows="5">@@TUPLES@@</textarea>
+<textarea id="tuples" aria-label="Subject, relation and object per row" spellcheck="false" wrap="off" rows="5"></textarea>
 <details><summary>Edit tuple table</summary>
 <div style="overflow:auto"><table><thead><tr><th>Subject</th><th>Relation</th><th>Object</th></tr></thead><tbody id="rows"></tbody></table></div>
 <button id="add">Add tuple</button></details>
 <div id="graph" tabindex="0" aria-label="Direct relationship graph"></div>
 <small>Direct relationships in the snapshot. A relationship alone does not determine access.</small></article></div>
 <div><article class="request"><div class="top"><h2>Request</h2></div>
-<div class="row"><label>Principal<input id="principal" value="user:1042"></label>
-<label>Action<input id="action" value="read"></label></div>
-<label>Resource<input id="resource" value="doc:plan"></label>
+<div class="row"><label>Principal<input id="principal"></label>
+<label>Action<input id="action"></label></div>
+<label>Resource<input id="resource"></label>
 <label>Attributes · one key=value per line<textarea rows="7" id="attrs" spellcheck="false"></textarea></label>
 <button class="primary" id="check" disabled>Loading engine…</button></article>
 <article aria-live="polite"><div class="top"><h2>Decision</h2></div><div class="verdict" id="status">Loading</div>
@@ -77,4 +89,5 @@ table{width:100%;text-align:left}td input{min-width:135px}details{margin-top:12p
 @@GO_LICENSE@@
 @@FONT_LICENSE@@</pre></details>
 </main><script>@@RUNTIME@@</script>
+<script>const examples=@@EXAMPLES@@;</script>
 <script>@@SCRIPT@@</script></body></html>

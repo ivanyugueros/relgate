@@ -1,5 +1,10 @@
 .PHONY: test rust go jvm kotlin
-test: rust go jvm kotlin cli models formats
+test: rust go jvm kotlin cli models formats blocks
+
+.PHONY: blocks
+blocks: cli
+	python3 tests/blocks.py
+	RELGATE_CASES="$(CURDIR)/build/blocks.txt" $(MAKE) rust go jvm
 
 .PHONY: formats
 formats: cli

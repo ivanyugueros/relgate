@@ -1,0 +1,8 @@
+User:1042 member Group:research
+Group:research#member member Group:staff
+Group:staff#member viewer Folder:reports
+Folder:reports parent Document:plan
+User:2087 owner Document:plan
+User:3010 editor Document:plan
+User:3010 blocked Document:plan
+User:4110 viewer Document:plan

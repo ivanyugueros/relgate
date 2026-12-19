@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Relgate block snapshot v3",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "tokens",
+    "tuples"
+  ],
+  "properties": {
+    "version": {
+      "const": "3"
+    },
+    "tokens": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "value"
+        ],
+        "properties": {
+          "value": {
+            "type": "string",
+            "pattern": "^(?:[A-Za-z0-9_-]+|==|!=|<=|>=|[\\[\\]{}.:,*|<>])$"
+          }
+        }
+      }
+    },
+    "tuples": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/tuple"
+      }
+    }
+  },
+  "$defs": {
+    "entity": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]+:[A-Za-z0-9_-]+$"
+    },
+    "atom": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]+$"
+    },
+    "tuple": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "user",
+        "relation",
+        "object"
+      ],
+      "properties": {
+        "user": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+:[A-Za-z0-9_-]+(#[A-Za-z0-9_-]+)?$"
+        },
+        "relation": {
+          "$ref": "#/$defs/atom"
+        },
+        "object": {
+          "$ref": "#/$defs/entity"
+        }
+      }
+    }
+  }
+}

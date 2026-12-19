@@ -3,7 +3,11 @@
   "patterns": [
     {
       "name": "comment.line.double-slash.relgate",
-      "match": "^\\s*//.*$"
+      "match": "//.*$"
+    },
+    {
+      "name": "entity.name.type.relgate",
+      "match": "(?<=\\bschema )[A-Za-z0-9_-]+|(?<=\\bprincipal )[A-Za-z0-9_-]+(?=\\s*\\{)|(?<=\\bresource )[A-Za-z0-9_-]+(?=\\s*\\{)|(?<=\\bpolicy )[A-Za-z0-9_-]+|(?<=\\brole )[A-Za-z0-9_-]+"
     },
     {
       "name": "entity.name.function.relation.relgate",
@@ -11,11 +15,11 @@
     },
     {
       "name": "keyword.control.relgate",
-      "match": "\\b(permit|forbid|when|and|or|derive|from|rel|in|notin)\\b"
+      "match": "\\b(policy|role|inherits|permissions|relations|to|on|permit|forbid|when|and|or|derive|from|rel|in|notin)\\b"
     },
     {
       "name": "storage.type.relgate",
-      "match": "\\b(schema|prepare|computed|relation|tenant|field|limit|bool|time|int|string)\\b"
+      "match": "\\b(schema|actions|String|Boolean|Integer|Decimal|DateTime|prepare|computed|relation|tenant|field|limit|bool|time|int|string)\\b"
     },
     {
       "name": "variable.other.relgate",
@@ -23,7 +27,7 @@
     },
     {
       "name": "constant.language.relgate",
-      "match": "\\b(true|false|[0-9]+)\\b"
+      "match": "\\b(true|false|[0-9]+(?:\\.[0-9]+)?)\\b"
     }
   ]
 }

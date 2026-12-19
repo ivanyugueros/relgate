@@ -15,6 +15,62 @@
   <a href="LICENSE">MIT license</a>
 </p>
 
+## Quick start
+
+An employee can approve an invoice when they are an assigned approver, the amount is at most 10,000 and MFA succeeded. A suspension always blocks access.
+
+```text
+schema Billing {
+    principal Employee {
+        suspended: Boolean
+    }
+
+    resource Invoice {
+        amount: Decimal
+
+        relations {
+            approver: Employee
+        }
+    }
+
+    actions Invoice { approve }
+
+    context { mfa: Boolean }
+}
+
+policy ApproveInvoice {
+    permit Employee to approve on Invoice
+
+    when {
+        principal in resource.approver
+        and resource.amount <= 10000
+        and context.mfa
+    }
+}
+
+policy SuspendedEmployees {
+    forbid Employee to * on *
+
+    when { principal.suspended }
+}
+```
+
+The [full Billing example](examples/billing.rg) adds a department check, service accounts, payments and inherited finance roles. The [tuples](examples/billing.tuples) assign employee 1042 to invoice 2026-001. The [JSON request](examples/invoice.json) supplies an amount of 8,500.75, matching departments and verified MFA.
+
+From the repository root with Go 1.20+ and Make installed, run
+
+```sh
+make cli
+build/bin/relgate evaluate -policy examples/billing.rg -tuples examples/billing.tuples examples/invoice.json
+build/bin/relgate test -policy examples/billing.rg -tuples examples/billing.tuples examples/billing.tests
+```
+
+The first decision allows approval. Change `suspended` to `true` in a copy of the request and both rules match. The forbid wins. Enforce only an explicit allow with no errors.
+
+[Language guide](SPEC.md#block-schemas) · [Format, lint, migrate and batch requests](docs/blocks-cli.md) · [Document permissions](examples/documents.rg) · [VS Code and language server](editors/vscode/README.md)
+
+Run `make playground` with Go 1.24+ and Python 3 and open `build/playground.html` offline to experiment with both examples. Existing line policies and JSON v1/v2 snapshots still work.
+
 ## Authorization models
 
 [RBAC, ABAC and ReBAC are required language capabilities](SPEC.md#required-authorization-models). Use each independently or combine them in the same rule.
@@ -36,6 +92,8 @@ See the [role assignments and relationships](examples/models.tuples). Run `make 
 
 ## Document access policy
 
+See [the block version with computed permissions](examples/documents.rg). The example below uses the original line syntax.
+
 A document inherits viewer access from its parent folder. Editors can also read the document. Both paths require a matching tenant and verified MFA. **An explicit block overrides either grant.**
 
 ![Account 1042 inherits read access through the staff group and the work folder. Account 2087 has an editor grant and an explicit block, so Relgate denies access.](docs/assets/decision.svg)
@@ -49,7 +107,7 @@ permit read_docs read doc when rel viewer and principal.tenant == resource.tenan
 forbid blocked * doc when rel blocked
 ```
 
-## Quick start
+### Check the legacy snapshot
 
 From the repository root, use Go 1.20+ and Make to build the CLI and evaluate a read request against the [JSON snapshot](examples/docs.json).
 
@@ -236,16 +294,18 @@ To export a legacy policy, run `build/bin/relgate to-json-v1 -policy examples/do
 
 | Format | Best for | Example |
 | --- | --- | --- |
-| Relgate text | Handwritten rules, comments, [typed declarations](SPEC.md#typed-policies) and separate tuple updates | [Policy](examples/docs.rg) · [Tuples](examples/docs.tuples) |
+| Block text | Named schemas, roles, permissions and typed rules | [Billing](examples/billing.rg) |
+| JSON v3 | Machine-generated block snapshots | [Schema](relgate.v3.schema.json) |
+| Line text | Handwritten rules, comments, [typed declarations](SPEC.md#typed-policies) and separate tuple updates | [Policy](examples/docs.rg) · [Tuples](examples/docs.tuples) |
 | JSON v2 | Typed snapshots, preparation budgets and disjunctions | [Schema](relgate.v2.schema.json) |
 | JSON v1 | Generated snapshots, API payloads and [JSON Schema](relgate.schema.json) validation | [Snapshot](examples/docs.json) |
 
-Both formats compile to the same engine. Typed policies can also use [JSON v2](SPEC.md#typed-json-v2). JSON loading uses Serde in Rust, the Go standard library and Jackson Core on the JVM.
+All formats compile to the same native engines. JSON loading uses Serde in Rust, the Go standard library and Jackson Core on the JVM.
 
 <details>
 <summary><strong>Load a JSON snapshot</strong></summary>
 
-Pass the JSON string to Rust `Engine::compile_json`, Go `relgate.CompileJSON`, or Java/Kotlin `Engine.compileJson`. Each rule requires a `when` array. An empty array makes the rule unconditional within its scope.
+Pass the JSON string to Rust `Engine::compile_json`, Go `relgate.CompileJSON`, or Java/Kotlin `Engine.compileJson`. In v1 and v2 each rule requires a `when` array. An empty array makes the rule unconditional within its scope.
 
 </details>
 
