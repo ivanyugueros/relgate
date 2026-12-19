@@ -1,4 +1,5 @@
-//! Relgate v1 authorization over an immutable relationship snapshot.
+//! Relgate authorization over an immutable relationship snapshot.
+mod blocks;
 mod cache;
 mod edges;
 pub use cache::PolicyCache;
@@ -58,11 +59,28 @@ pub struct Decision {
 #[derive(Default)]
 struct Plan {
     derives: HashMap<EdgeKey, Vec<(String, Option<String>)>>,
+    scope: Scope,
+    // Block programs bind one shared relationship graph. Each typed pair
+    // selects its field declarations and rule index before evaluating it.
+    pairs: HashMap<EdgeKey, Scope>,
+    limit: Option<usize>,
+    plans: HashMap<EdgeKey, usize>,
+}
+
+#[derive(Default)]
+struct Scope {
     rules: Vec<Rule>,
     index: HashMap<EdgeKey, Vec<usize>>,
     model: schema::Schema,
-    limit: Option<usize>,
-    plans: HashMap<EdgeKey, usize>,
+}
+impl Scope {
+    fn insert(&mut self, rule: Rule) {
+        self.index
+            .entry((rule.action.clone(), rule.kind.clone()))
+            .or_default()
+            .push(self.rules.len());
+        self.rules.push(rule);
+    }
 }
 
 /// Reusable compiled policy without grants, prepared memberships or decisions.
@@ -92,6 +110,8 @@ struct Rule {
 }
 #[derive(Clone)]
 enum Test {
+    Role(Arc<HashSet<String>>),
+    Boolean(String),
     Rel(String),
     Or,
     Compare(String, String, String),
@@ -155,6 +175,13 @@ fn tests(mut w: &[&str], typed: bool) -> Option<Vec<Test>> {
 impl Policy {
     /// Compile and validate the static declarations, derivations and rules.
     pub fn compile(policy: &str) -> Result<Self, String> {
+        if blocks::is_block(policy) {
+            return blocks::compile(policy);
+        }
+        Self::compile_lines(policy)
+    }
+
+    fn compile_lines(policy: &str) -> Result<Self, String> {
         let mut e = Plan::default();
         let mut ids = HashSet::new();
         let mut body = false;
@@ -187,7 +214,7 @@ impl Policy {
                         continue;
                     }
                     ["schema" | "tenant" | "relation" | "computed" | "field", ..] => {
-                        if !e.model.declare(&w) {
+                        if !e.scope.model.declare(&w) {
                             return Err(err);
                         }
                         continue;
@@ -198,7 +225,7 @@ impl Policy {
             body = true;
             match w.as_slice() {
                 ["derive", kind, r, target] | ["derive", kind, r, target, "from", _]
-                    if w.iter().all(|s| atom(s)) && e.model.derivation(&w) =>
+                    if w.iter().all(|s| atom(s)) && e.scope.model.derivation(&w) =>
                 {
                     e.derives
                         .entry((kind.to_string(), r.to_string()))
@@ -216,26 +243,22 @@ impl Policy {
                         id: id.to_string(),
                         action: action.to_string(),
                         kind: kind.to_string(),
-                        tests: tests(tail, e.model.typed()).ok_or_else(|| err.clone())?,
+                        tests: tests(tail, e.scope.model.typed()).ok_or_else(|| err.clone())?,
                     };
-                    if !e.model.rule(&rule) {
+                    if !e.scope.model.rule(&rule) {
                         return Err(err);
                     }
-                    e.index
-                        .entry((rule.action.clone(), rule.kind.clone()))
-                        .or_default()
-                        .push(e.rules.len());
-                    e.rules.push(rule)
+                    e.scope.insert(rule)
                 }
                 _ => return Err(err),
             }
         }
-        if !e.model.graph(|k| e.derives.contains_key(k)) {
+        if !e.scope.model.graph(|k| e.derives.contains_key(k)) {
             return Err("invalid schema".into());
         }
         if e.plans
             .keys()
-            .any(|(obj, rel)| !e.model.preparable(obj, rel))
+            .any(|(obj, rel)| !e.scope.model.preparable(obj, rel))
         {
             return Err("invalid preparation".into());
         }
@@ -288,7 +311,7 @@ impl Engine {
         for (i, w) in lines(tuples) {
             if w.len() != 3
                 || !entity(w[2])
-                || !self.plan.model.tuple(&w)
+                || !self.plan.scope.model.tuple(&w)
                 || !atom(w[1])
                 || !(entity(w[0])
                     || w[0]
@@ -483,7 +506,21 @@ impl Engine {
             d.error = Some("invalid request".into());
             return d;
         }
-        d.error = self.plan.model.request(principal, action, resource, attrs);
+        let kind = resource.split_once(':').unwrap().0;
+        let scope = if self.plan.pairs.is_empty() {
+            &self.plan.scope
+        } else {
+            let pair = (
+                principal.split_once(':').unwrap().0.to_owned(),
+                kind.to_owned(),
+            );
+            let Some(scope) = self.plan.pairs.get(&pair) else {
+                d.error = Some("invalid request".into());
+                return d;
+            };
+            scope
+        };
+        d.error = scope.model.request(principal, action, resource, attrs);
         if d.error.is_some() {
             return d;
         }
@@ -497,14 +534,13 @@ impl Engine {
         let value = |s: &String| match s.as_str() {
             "principal" => Some(principal.to_owned()),
             "resource" => Some(resource.to_owned()),
-            _ if s.contains('.') => attrs.get(s).cloned(),
+            _ if field(s) => attrs.get(s).cloned(),
             _ => Some(s.clone()),
         };
         let mut cache = HashMap::new();
-        let kind = resource.split_once(':').unwrap().0;
         let mut candidates = Vec::new();
         for (a, k) in [(action, kind), (action, "*"), ("*", kind), ("*", "*")] {
-            if let Some(indices) = self.plan.index.get(&(a.into(), k.into())) {
+            if let Some(indices) = scope.index.get(&(a.into(), k.into())) {
                 if candidates.len() + indices.len() > remaining {
                     return exhausted();
                 }
@@ -517,7 +553,7 @@ impl Engine {
                 return exhausted();
             }
             remaining -= 1;
-            let rule = &self.plan.rules[idx];
+            let rule = &scope.rules[idx];
             let mut matched = true;
             let mut any = false;
             let mut conditions = vec![];
@@ -533,6 +569,16 @@ impl Engine {
                 }
                 let pass = match t {
                     Test::Or => unreachable!(),
+                    Test::Boolean(name) => match attrs.get(name) {
+                        Some(value) => value == "true",
+                        None => {
+                            d.error = Some("missing attribute".into());
+                            false
+                        }
+                    },
+                    Test::Role(roles) => attrs
+                        .get("principal.role")
+                        .is_some_and(|role| roles.contains(role)),
                     Test::Rel(r) => match *cache
                         .entry(r)
                         .or_insert_with(|| self.related(principal, r, resource, &mut remaining))
@@ -548,7 +594,13 @@ impl Engine {
                             value(b)
                         },
                     ) {
-                        (Some(x), Some(y)) => schema::compare(&x, op, &y),
+                        (Some(x), Some(y)) => {
+                            if !self.plan.pairs.is_empty() && scope.model.is_decimal(a) {
+                                blocks::compare_decimal(&x, op, &y)
+                            } else {
+                                schema::compare(&x, op, &y)
+                            }
+                        }
                         _ => {
                             d.error = Some("missing attribute".into());
                             false

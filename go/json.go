@@ -78,7 +78,7 @@ func (r jsonRow) fields(names ...string) bool {
 	return true
 }
 
-// CompileJSON accepts legacy v1 and typed v2 snapshots.
+// CompileJSON accepts legacy v1, typed v2 and block v3 snapshots.
 func CompileJSON(source string) (*Engine, error) {
 	p, t, err := lowerJSON(source)
 	if err != nil {
@@ -110,6 +110,30 @@ func lowerJSON(source string) (string, string, error) {
 	doc, err := readRow(d, 0)
 	if err != nil {
 		return "", "", err
+	}
+	if doc.text["version"] == "3" {
+		if _, err := d.Token(); err != io.EOF || !doc.fields("version", "[]tokens", "[]tuples") {
+			return "", "", fmt.Errorf("invalid v3 snapshot")
+		}
+		var src, data strings.Builder
+		for i, t := range doc.lists["tokens"] {
+			v := t.text["value"]
+			if !t.fields("value") || blockLexeme.FindString(v) != v {
+				return "", "", fmt.Errorf("invalid tokens[%d]", i)
+			}
+			src.WriteString(v)
+			src.WriteByte(' ')
+		}
+		if !IsBlockPolicy(src.String()) {
+			return "", "", fmt.Errorf("v3 requires a block schema")
+		}
+		for i, row := range doc.lists["tuples"] {
+			if !row.fields("user", "relation", "object") {
+				return "", "", fmt.Errorf("invalid tuples[%d]", i)
+			}
+			fmt.Fprintln(&data, row.text["user"], row.text["relation"], row.text["object"])
+		}
+		return strings.TrimSpace(src.String()) + "\n", data.String(), nil
 	}
 	typed := doc.text["version"] == "2"
 	fields := []string{"version", "[]rules", "[]derivations", "[]tuples"}
@@ -191,6 +215,9 @@ func lowerJSON(source string) (string, string, error) {
 		}
 		fmt.Fprintf(&tuples, "%s %s %s\n", r.text["user"], r.text["relation"], r.text["object"])
 	}
+	if strings.Contains(policy.String(), "{") {
+		return "", "", fmt.Errorf("block schema requires version 3")
+	}
 	return policy.String(), tuples.String(), nil
 }
 
@@ -205,6 +232,9 @@ func LegacyJSON(policy, tuples string) (string, error) {
 }
 
 func encodeSnapshot(policy, tuples string, typed bool) (string, error) {
+	if IsBlockPolicy(policy) {
+		return "", fmt.Errorf("block policies require JSON v3")
+	}
 	if _, err := Compile(policy, tuples); err != nil {
 		return "", err
 	}
@@ -266,5 +296,32 @@ func encodeSnapshot(policy, tuples string, typed bool) (string, error) {
 		return "", fmt.Errorf("v1 cannot represent declarations")
 	}
 	data, err := json.MarshalIndent(doc, "", "  ")
+	return string(data), err
+}
+
+// BlockJSON converts validated block syntax and tuples into a v3 token snapshot.
+func BlockJSON(policy, tuples string) (string, error) {
+	if !IsBlockPolicy(policy) {
+		return "", fmt.Errorf("expected block syntax")
+	}
+	if _, err := Compile(policy, tuples); err != nil {
+		return "", err
+	}
+	lexemes, err := lexBlocks(policy)
+	if err != nil {
+		return "", err
+	}
+	type row map[string]string
+	tokens := make([]row, 0, len(lexemes))
+	for _, t := range lexemes {
+		tokens = append(tokens, row{"value": t.text})
+	}
+	edges := []row{}
+	for _, line := range strings.Split(tuples, "\n") {
+		if w := words(line); len(w) > 0 {
+			edges = append(edges, row{"user": w[0], "relation": w[1], "object": w[2]})
+		}
+	}
+	data, err := json.MarshalIndent(map[string]any{"version": "3", "tokens": tokens, "tuples": edges}, "", "  ")
 	return string(data), err
 }

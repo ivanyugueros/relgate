@@ -1,4 +1,4 @@
-# Relgate language v1
+# Relgate language reference
 
 ## Required authorization models
 
@@ -16,17 +16,78 @@
 - A request MUST deny by default. Allow requires a matching permit, no matching forbid and no evaluation error. Forbid precedence applies across all models regardless of rule order. A failed condition in a conjunction cannot be satisfied by a different test in that conjunction.
 - Invalid declared attribute values and missing operands in scoped comparisons MUST deny. Separate permit rules are alternatives. Put mandatory checks together in a single conjunction or enforce a global restriction with a forbid.
 - On a newly published snapshot, removing a role membership MUST remove every grant that depended solely on that membership. Independent grants MUST survive. A reader holding an earlier snapshot retains that version’s decisions.
-- For equivalent inputs, Rust, Go and the JVM MUST agree on the decision, matching permit and forbid IDs and error. The explanation’s decision MUST equal the ordinary check. Text and typed JSON v2, prepared indexes and ordinary traversal MUST preserve these results. Existing v1 snapshots retain their defined subset.
+- For equivalent inputs, Rust, Go and the JVM MUST agree on the decision, matching permit and forbid IDs and error. The explanation’s decision MUST equal the ordinary check. Block text and JSON v3, typed line text and JSON v2, prepared indexes and ordinary traversal MUST preserve these results. Existing v1 snapshots retain their defined subset.
 
 ### Scope and trust boundaries
 
-Roles use ordinary entities and usersets. A senior role inherits a reviewer’s permissions when its member set is included in the reviewer role. A trusted scalar `principal.role` can model one active role. An attribute of that name does not create role memberships. The application controls assignment, session activation and separation of duties. Relgate provides no dedicated role administration or conflict constraint syntax.
+Graph-based roles use ordinary entities and usersets. A senior role inherits a reviewer’s permissions when its member set is included in the reviewer role. A trusted scalar `principal.role` can model one active role. An attribute of that name does not create role memberships. The application controls assignment, session activation and separation of duties. Relgate provides no dedicated role administration or conflict constraint syntax.
 
 The host authenticates the principal, supplies trusted attributes and controls writes to roles, policies and relationship data. Isolate tenant graphs, including intermediate roles and groups. See [security guidance](SECURITY.md).
 
 ### Compatibility checks
 
 Run `make models` with the [reference policy](examples/models.rg), [assignments](examples/models.tuples) and [expected decisions](tests/models.txt). The suite tests each model, removes one requirement at a time from a combined request, and exercises conflicting grants and blocks. Language and runtime changes MUST keep these capabilities and add shared regression cases for changed behavior.
+
+## Block schemas
+
+Use [Billing](examples/billing.rg) for role inheritance and multi-entity policies, or [Documents](examples/documents.rg) for groups and parent links. Each engine compiles the same UTF-8 source locally. A snapshot holds one named schema with multiple principal and resource types. The name identifies the schema in source. It does not isolate tenants or create a namespace for entity IDs.
+
+### Grammar
+
+Names use ASCII letters, digits, hyphens and underscores. They are case sensitive. Whitespace separates names. Braces and punctuation can touch their neighbors. A `//` comment runs to the end of the line. In this grammar braces outside quotes mean repetition and square brackets outside quotes mean optional content.
+
+```ebnf
+source     = "schema" atom "{" {declaration} "}" {role | policy}
+declaration = "principal" atom "{" {attribute} "}"
+            | "resource" atom "{" {attribute | section} "}"
+            | "actions" atom "{" atom {atom} "}"
+            | "context" "{" {attribute} "}"
+            | "tenant" atom | "limit" integer
+            | "prepare" entity atom integer
+            | "derive" atom atom atom ["from" atom]
+attribute  = atom ":" ("String" | "Boolean" | "Integer" | "DateTime" | "Decimal")
+section    = "relations" "{" {atom ":" path {"|" path}} "}"
+           | "permissions" "{" {atom ":" path {"or" path}} "}"
+           | "computed" "{" {atom} "}"
+path       = atom ["." atom]
+role       = "role" atom "{" ["inherits" atom]
+             ["permissions" "{" {atom ":" "[" atom {"," atom} "]"} "}"] "}"
+policy     = "policy" atom "{" ("permit" | "forbid") scope "to" scope "on" scope
+             ["when" "{" condition {("and" | "or") condition} "}"] "}"
+condition  = "principal" "in" "resource" "." atom
+           | field [("==" | "!=" | "<" | "<=" | ">" | ">=") (value | decimal)
+                   | ("in" | "notin") "[" (atom | entity) {"," (atom | entity)} "]"]
+```
+
+The [line grammar](#line-format) defines `atom`, `entity`, `scope`, `field` and `value`. In blocks, punctuation including dots and colons forms separate tokens. Integers and times follow the signed 64-bit rules below. A bare condition must be Boolean. For example, `context.mfa` means `context.mfa == true`. AND binds more tightly than OR. All scoped conditions are evaluated. A missing operand denies the request even if a different branch matches.
+
+### Entity and action dispatch
+
+- Declare at least one principal and one resource with an action. Entity type names must be distinct across both categories. Resources without actions can serve as intermediate graph nodes. Up to 256 principal and addressable resource pairs may share a snapshot.
+- The three policy scopes select the principal type, action and resource type in order. A wildcard covers only declared combinations. A concrete action on `*` applies only to resources supporting that action. A rule must apply to at least one combination and type-check on every applicable pair.
+- Fields belong to the enclosing type or shared context. A request outside the schema denies with `invalid request`. A malformed supplied value for a declared field denies with `invalid attribute`. A comparison between unlike types fails compilation. An absent field used by a scoped condition denies with `missing attribute`.
+- `Decimal` uses signed 64-bit millionths. The range is −9223372036854.775808 through 9223372036854.775807. Supply an optional minus sign, a whole part without leading zeros except zero itself, and an optional decimal point with one to six digits. Exponents, rounding, integer-field comparisons and decimal lists are unsupported. Whole-number literals are valid decimal operands. `DateTime` uses Unix seconds.
+- Tenant checks, traversal limits and preparation budgets retain the semantics of the [typed line declarations](#typed-policies). The tuple format is unchanged.
+
+### Grants and restrictions
+
+A relation declares permitted subject types. For example, `viewer: Employee | Group.member` allows direct employees and membership through a group. Represent the latter as `Group:staff#member viewer Invoice:42` in the tuple data. Declaring a relation alone grants no action.
+
+A resource permission such as `read: viewer or edit or parent.read` declares a computed relation, an action and a matching permit. A parent path follows a direct relation to another resource. Computed relations reject direct writes. Use the separate `computed` and `derive` declarations when a derivation should create no implicit permit. The [migration command](docs/blocks-cli.md#migrate-legacy-policies) uses this distinction to preserve existing restrictions.
+
+A role grants each action in its permissions to its own members and descendants. Only one parent is permitted. Cycles, unknown parents and duplicate grants fail compilation. The trusted application supplies one active `principal.role` string. If any principal declares `role: String`, only principal types declaring it receive role grants. Otherwise all principal types are eligible. Missing or unknown active roles grant nothing through the role mechanism. Use ordinary membership relations for simultaneous roles or object-specific assignments.
+
+**Every grant is an alternative path to access.** An unconditional role grant for approval can allow approval even when an MFA condition in a separate permit fails. For mandatory conditions, use one combined permit or a forbid applying to all grant paths. Matching forbids always win.
+
+Decisions list implicit permission matches as `perm_RESOURCE_PERMISSION`, role grants as `role_ROLE_RESOURCE_ACTION`, then explicit policies in source order. The prefixes `perm_` and `role_` and the field name `__role` are reserved. Generated IDs must also be unique. A single bound graph serves all request scopes. Publishing new tuples updates the graph atomically. A cached plan retains no per-request facts or decisions.
+
+### JSON v3
+
+The [v3 schema](relgate.v3.schema.json) describes the portable token representation. A snapshot contains the string version `"3"`, ordered `tokens` and ordered `tuples`. Each token is one object with a single string property `value`. For example, `context.mfa` becomes three entries for `context`, `.` and `mfa`. A two-character comparison such as `<=` is one token. Comments and layout are excluded. The tuple objects use the v1 shape.
+
+Use `relgate to-json` to generate snapshots and `relgate to-policy` to restore readable source. Each native reader validates the token stream and compiles its own execution plan. The file contains no machine code or cached decisions. JSON Schema validates structure only. Compile the original document to catch duplicate keys, invalid references and type errors. Use the separate [request JSON](examples/invoice.json) for CLI evaluation.
+
+Run `make blocks` to check text, snapshot round trips, migration, explicit blocks, inheritance, malformed inputs and revocation across all engines.
 
 ## Line format
 
@@ -122,7 +183,7 @@ For a snapshot and a sequence of N requests, batch evaluation MUST return N orde
 
 Each non-comment line in tests/cases.txt contains eight pipe-separated columns. They hold policy, tuples, request, attributes, outcome, permit IDs, forbid IDs and error. Semicolons encode newlines in the first two columns. Requests use principal, action and resource order. Attributes use space-separated key=value pairs. ID lists use commas. The outcome is allow, deny or reject (compile failure).
 
-The generated model and format suites also accept a first column prefixed with `json:` containing a compact v1 or v2 snapshot. The tuple column is then empty because the snapshot carries the tuples. The remaining columns have the same meaning.
+The generated model, block and format suites also accept a first column prefixed with `json:` containing a compact v1, v2 or v3 snapshot. In text fixtures a tilde encodes a union pipe. The tuple column is then empty because the snapshot carries the tuples. The remaining columns have the same meaning.
 
 ## Typed JSON v2
 

@@ -56,6 +56,29 @@ class Conformance {
         });
     }
 
+    static void blockUpdates() throws Exception {
+        var source = Files.readString(Path.of("examples/documents.rg"));
+        var graph = Files.readString(Path.of("examples/documents.tuples"));
+        String membership = "User:1042 member Group:research";
+        var compiled = new Engine.PolicyCache(1).getOrCompile(source);
+        var original = compiled.bind(graph);
+        var store = new Engine.Store(original);
+        var read = new Engine.Request("User:1042", "read", "Document:plan", Map.of());
+        var folder = new Engine.Request("User:1042", "read", "Folder:reports", Map.of());
+        var requests = List.of(read, folder);
+        store.update(membership, "");
+        var fresh = compiled.bind(graph.replace(membership, ""));
+        if (!original.evaluateBatch(requests).stream().allMatch(d -> d.allowed()) ||
+            store.snapshot().evaluateBatch(requests).stream().anyMatch(d -> d.allowed()) ||
+            !store.snapshot().evaluateBatch(requests).equals(fresh.evaluateBatch(requests)))
+            throw new AssertionError("block snapshot revocation");
+        try {
+            store.update("", "User:1042 read Document:plan");
+            throw new AssertionError("writable permission");
+        } catch (IllegalArgumentException expected) { }
+        if (store.snapshot().evaluate(read).allowed()) throw new AssertionError("failed update");
+    }
+
     static void preparedUpdates() throws Exception {
         var updates = Files.readAllLines(Path.of("tests/updates.txt"));
         for (int cap : List.of(1,100)) for (int limit : List.of(4,100)) {
@@ -82,7 +105,7 @@ class Conformance {
         Engine e;
         try {
             e = w[0].startsWith("json:") ? Engine.compileJson(w[0].substring(5))
-                : Engine.compile(w[0].replace(';','\n'), w[1].replace(';','\n'));
+                : Engine.compile(w[0].replace('~','|').replace(';','\n'), w[1].replace(';','\n'));
         } catch (IllegalArgumentException ex) {
             return "reject|||" + ex.getMessage();
         }
@@ -105,6 +128,7 @@ class Conformance {
     public static void main(String[] args) throws Exception {
         policyAndBatch();
         preparedUpdates();
+        blockUpdates();
         int count = 0;
         Engine old = Engine.compile("prepare doc:d v 100\npermit p read doc when rel v","user:a v doc:d");
         Engine.Store store = new Engine.Store(old);
@@ -121,6 +145,11 @@ class Conformance {
             String got = run(w);
             if (!w[4].equals(got)) throw new AssertionError(line + " got " + got);
             count++;
+        }
+        for (String line : Files.readAllLines(Path.of("tests/invalid-blocks.txt"))) {
+            try { Engine.compile(line, ""); }
+            catch (IllegalArgumentException expected) { continue; }
+            throw new AssertionError("accepted " + line);
         }
         for (String line : Files.readAllLines(Path.of("tests/invalid-json.txt"))) {
             try { Engine.compileJson(line); }

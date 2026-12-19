@@ -1,5 +1,6 @@
 'use strict';
 
+const { format } = require('./formatter');
 const { analyze, suggestions } = require('./schema');
 
 function activate(context) {
@@ -47,18 +48,34 @@ function activate(context) {
       diagnostics.delete(doc.uri);
     }),
     { dispose() { for (const doc of timers.keys()) clear(doc); } },
+    vscode.languages.registerDocumentFormattingEditProvider('relgate', {
+      async provideDocumentFormattingEdits(doc, options, cancellation) {
+        if (!supports(doc) || !vscode.workspace.isTrusted) return [];
+        const path = vscode.workspace.getConfiguration('relgate').inspect('formatterPath')?.globalValue;
+        if (!path) {
+          vscode.window.showInformationMessage('Set relgate.formatterPath in User Settings to an absolute Relgate CLI path.');
+          return [];
+        }
+        const version = doc.version;
+        const text = doc.getText();
+        const formatted = await format(path, text);
+        if (cancellation.isCancellationRequested || version !== doc.version || text === formatted) return [];
+        const range = new vscode.Range(new vscode.Position(0, 0), doc.positionAt(text.length));
+        return [vscode.TextEdit.replace(range, formatted)];
+      }
+    }),
     vscode.languages.registerCompletionItemProvider('relgate', {
       provideCompletionItems(doc, pos) {
         if (!supports(doc)) return [];
         const line = doc.lineAt(pos.line).text;
-        return suggestions(model(doc), line, pos.character).map(({ label, kind, start, end }) => {
+        return suggestions(model(doc), line, pos.character, pos.line).map(({ label, kind, start, end }) => {
           const item = new vscode.CompletionItem(label, vscode.CompletionItemKind.Field);
           item.detail = 'Relgate ' + kind;
           item.range = new vscode.Range(pos.line, start, pos.line, end);
           return item;
         });
       }
-    }, ' ', '.')
+    }, ' ', '.', ':')
   );
   for (const doc of vscode.workspace.textDocuments) refresh(doc);
 }

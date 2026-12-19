@@ -16,9 +16,21 @@
     "Snippets"
   ],
   "contributes": {
+    "configuration": {
+      "title": "Relgate",
+      "properties": {
+        "relgate.formatterPath": {
+          "type": "string",
+          "scope": "machine",
+          "default": "",
+          "description": "Absolute path to the Relgate CLI for Format Document. Only enabled in trusted workspaces."
+        }
+      }
+    },
     "languages": [
       {
         "id": "relgate",
+        "configuration": "./language-configuration.json",
         "aliases": [
           "Relgate"
         ],

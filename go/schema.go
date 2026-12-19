@@ -198,7 +198,7 @@ func (s schema) validate(r rule) bool {
 	}
 	return true
 }
-func (s schema) request(p, a, r string, attrs map[string]string) string {
+func (s schema) requestScope(p, a, r string, attrs map[string]string) string {
 	if s.principal == "" {
 		return ""
 	}
@@ -210,6 +210,12 @@ func (s schema) request(p, a, r string, attrs map[string]string) string {
 		if x == "" || x != y {
 			return "tenant mismatch"
 		}
+	}
+	return ""
+}
+func (s schema) validateAttrs(attrs map[string]string) string {
+	if s.principal == "" {
+		return ""
 	}
 	for k, v := range attrs {
 		if !validValue(s.fields[k], v) {

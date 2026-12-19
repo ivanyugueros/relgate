@@ -2,6 +2,7 @@
 
 // Reference checks for the current text buffer. Keep compilation and all
 // authorization decisions in the native engines.
+const { analyzeBlocks, blockSuggestions } = require('./blocks');
 const atom = /^[A-Za-z0-9_-]+$/;
 const dotted = /^(principal|resource|context)\.[A-Za-z0-9_-]+$/;
 
@@ -14,6 +15,7 @@ function tokens(line) {
 }
 
 function analyze(source) {
+  if (/^\s*schema\s+[A-Za-z0-9_-]+\s*\{/.test(source.replace(/\/\/[^\n]*/g, ''))) return analyzeBlocks(source);
   const lines = source.split('\n').map(tokens);
   const schema = lines.find(row => row[0]?.[0] === 'schema');
   const issues = [];
@@ -108,7 +110,8 @@ function analyze(source) {
   return { issues, actions, resource, fields, relations, targets };
 }
 
-function suggestions(model, line, cursor) {
+function suggestions(model, line, cursor, rowNumber) {
+  if (model.blocks) return blockSuggestions(model, line, cursor, rowNumber);
   if (!model.actions || line.trimStart().startsWith('//')) return [];
   const row = tokens(line);
   const active = row.find(t => t.index <= cursor && t.index + t[0].length >= cursor);

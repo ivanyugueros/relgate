@@ -24,15 +24,15 @@ async function run(browser) {
     return route.fulfill({ path: path.join(base, pathname.slice(4)) });
   });
   await page.goto('http://editor.test/');
-  await page.exposeFunction('complete', (source, line, cursor) =>
-    suggestions(analyze(source), line, cursor));
+  await page.exposeFunction('complete', (source, line, cursor, row) =>
+    suggestions(analyze(source), line, cursor, row));
   await page.evaluate(() => {
     window.require.config({ paths: { vs: '/vs' } });
     window.require(['vs/editor/editor.main'], () => {
       monaco.languages.register({ id: 'relgate' });
       monaco.languages.registerCompletionItemProvider('relgate', {
         async provideCompletionItems(doc, { lineNumber, column }) {
-          const items = await window.complete(doc.getValue(), doc.getLineContent(lineNumber), column - 1);
+          const items = await window.complete(doc.getValue(), doc.getLineContent(lineNumber), column - 1, lineNumber - 1);
           return { suggestions: items.map(({ label, start, end }) => ({
             label, insertText: label, kind: monaco.languages.CompletionItemKind.Field,
             range: new monaco.Range(lineNumber, start + 1, lineNumber, end + 1)
@@ -61,7 +61,16 @@ async function run(browser) {
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Enter');
     await page.waitForFunction(() => policyEditor.getValue().endsWith('permit x read'));
-    console.log(theme.name + ' keyboard completion passed');
+    await page.evaluate(() => {
+      policyEditor.setValue('schema Billing { principal User {} resource Doc {} actions Doc { edit read } }\npolicy Read {\npermit User to re on Doc\n}');
+      policyEditor.setPosition({ lineNumber: 3, column: 18 });
+      policyEditor.focus();
+    });
+    await page.keyboard.press('Control+Space');
+    await page.locator('.suggest-widget.visible').waitFor();
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => policyEditor.getValue().includes('permit User to read on Doc'));
+    console.log(theme.name + ' legacy and block keyboard completion passed');
   }
   assert.deepEqual(errors, []);
 }

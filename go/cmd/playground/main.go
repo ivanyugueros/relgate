@@ -4,8 +4,9 @@ package main
 
 import (
 	"encoding/json"
-	"github.com/ivanyugueros/relgate/go"
 	"syscall/js"
+
+	"github.com/ivanyugueros/relgate/go"
 )
 
 func evaluate(_ js.Value, args []js.Value) any {
@@ -21,15 +22,23 @@ func evaluate(_ js.Value, args []js.Value) any {
 	b, _ := json.Marshal(d)
 	return js.Global().Get("JSON").Call("parse", string(b))
 }
+
 func convert(_ js.Value, args []js.Value) any {
 	if args[0].String() == "json" {
-		data, err := relgate.TypedJSON(args[1].String(), args[2].String())
+		encode := relgate.TypedJSON
+		if relgate.IsBlockPolicy(args[1].String()) {
+			encode = relgate.BlockJSON
+		}
+		data, err := encode(args[1].String(), args[2].String())
 		if err != nil {
 			return map[string]any{"error": err.Error()}
 		}
 		return map[string]any{"policy": data, "tuples": ""}
 	}
 	p, t, err := relgate.SnapshotText(args[1].String())
+	if err == nil && relgate.IsBlockPolicy(p) {
+		p, err = relgate.FormatBlocks(p)
+	}
 	if err != nil {
 		return map[string]any{"error": err.Error()}
 	}

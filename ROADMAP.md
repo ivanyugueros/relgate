@@ -21,6 +21,12 @@ Phases 1–5 group the early implementation by capability. The [first roadmap PR
 | 7 · Migration | Checked subsets of Cedar and OpenFGA with upstream decision fixtures | [Migration coverage](#phase-7-migration) |
 | 8 · Index updates | Dependency tracking, selective rebuilds and paired revocation benchmarks | [Update behavior](#phase-8-index-updates) |
 
+### Multi-entity policies
+
+- [x] Compile [block schemas](SPEC.md#block-schemas) across Rust, Go and the JVM, including role inheritance, typed conditions, exact decimals and computed permissions.
+- [x] Deliver [JSON v3](relgate.v3.schema.json), [formatting, linting and typed migration](docs/blocks-cli.md), the offline playground and [editor integration](editors/vscode/README.md). Run `make blocks` for parity.
+- [ ] Evaluate reusable functions, imports, namespaces, enums, optional fields and collection types separately with cross-runtime semantics and compatibility tests before adding them.
+
 ### Design system
 
 [PR #24](https://github.com/ivanyugueros/relgate/pull/24) and [PR #25](https://github.com/ivanyugueros/relgate/pull/25) introduced shared tokens, licensed fonts, icons, light and dark themes, editable tuples and a direct relationship graph. The README charts use zero-based vertical bars and respect reduced motion. The [design guide](design/README.md) covers the playground, diagrams, editor themes and chart regeneration.

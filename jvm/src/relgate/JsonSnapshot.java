@@ -47,6 +47,17 @@ final class JsonSnapshot {
         try (JsonParser p = FACTORY.createParser(source)) {
             p.nextToken();
             JsonSnapshot doc = new JsonSnapshot(p, 0);
+            if ("3".equals(doc.words.get("version"))) {
+                require(p.nextToken() == null && doc.fields("version","[]tokens","[]tuples"),"invalid v3 snapshot");
+                var text = new StringJoiner(" ");
+                for (var t : doc.lists.get("tokens")) {
+                    require(t.fields("value") && BlockPolicy.isLexeme(t.words.get("value")), "invalid block token");
+                    text.add(t.words.get("value"));
+                }
+                String sourceText = text.toString();
+                require(BlockPolicy.matches(sourceText),"expected block schema");
+                return Engine.compile(sourceText,doc.tuples());
+            }
             boolean typed = "2".equals(doc.words.get("version"));
             require(p.nextToken() == null && (typed
                 ? doc.fields("version","[]declarations","[]rules","[]derivations","[]tuples")
@@ -86,7 +97,6 @@ final class JsonSnapshot {
 
     private Engine lower(boolean typed) {
         var policy = new StringBuilder();
-        var tuples = new StringBuilder();
         if (typed) {
             boolean schema = false;
             for (var d : lists.get("declarations")) {
@@ -129,11 +139,18 @@ final class JsonSnapshot {
             require(!join.equals(" or "), "trailing separator");
             policy.append('\n');
         }
+        // Legacy snapshots must never change grammars during conversion.
+        require(policy.indexOf("{") == -1, "unexpected block in legacy snapshot");
+        return Engine.compile(policy.toString(),tuples());
+    }
+
+    private String tuples() {
+        var tuples = new StringBuilder();
         for (var t : lists.get("tuples")) {
             require(t.fields("user","relation","object"), "invalid tuple");
             tuples.append(t.words.get("user")).append(' ').append(t.words.get("relation"))
                 .append(' ').append(t.words.get("object")).append('\n');
         }
-        return Engine.compile(policy.toString(), tuples.toString());
+        return tuples.toString();
     }
 }

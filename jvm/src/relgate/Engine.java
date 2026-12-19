@@ -13,10 +13,10 @@ public final class Engine {
      * @param error null on normal evaluation, including ordinary denial
      */
     public record Decision(boolean allowed, List<String> permits, List<String> forbids, String error) {}
-    private record Key(String object, String relation) {}
+    record Key(String object, String relation) {}
     private record Derivation(String target, String parent) {}
-    private record Test(String left, String op, String right) {}
-    private record Rule(String effect, String id, String action, String kind, List<Test> tests) {}
+    record Test(String left, String op, String right) {}
+    record Rule(String effect, String id, String action, String kind, List<Test> tests) {}
 
     // Immutable published engines share policy tables and untouched edge buckets.
     private final List<Map<Key,List<String>>> buckets;
@@ -27,6 +27,13 @@ public final class Engine {
     private final Map<String,String> fields;
     private final Set<String> actions;
     private String principalType, resourceType, tenant;
+
+    // Block policies use one field set and rule index per principal/resource
+    // pair. The relationship graph, prepared indexes and budget remain global.
+    private record Scope(Map<String,String> fields, Set<String> actions,
+                         List<Rule> rules, Map<Key,List<Integer>> index) {}
+    private Map<Key,Scope> scopes = Map.of();
+    private Map<String,Set<String>> roleMembers = Map.of();
     private record Closure(Map<String,Long> first, long miss, Set<Key> deps) {}
     private final Map<Key,Long> plans;
     private Map<Key,Closure> prepared = Map.of();
@@ -81,7 +88,7 @@ public final class Engine {
         return types != null && !types.isEmpty() && types.stream().allMatch(t -> relations.containsKey(new Key(t,w[3])));
     }
 
-    private String typeOf(String s) {
+    private static String typeOf(String s, String principalType, String resourceType, Map<String,String> fields) {
         return switch (s) {
             case "principal" -> "@" + principalType;
             case "resource" -> "@" + resourceType;
@@ -89,11 +96,22 @@ public final class Engine {
         };
     }
 
+    private static final Pattern DECIMAL = Pattern.compile("-?(0|[1-9][0-9]{0,12})([.][0-9]{1,6})?");
+    private static String millionths(String v) {
+        if (v == null || !DECIMAL.matcher(v).matches()) return null;
+        try {
+            return Long.toString(new java.math.BigDecimal(v).movePointRight(6).longValueExact());
+        } catch (ArithmeticException ex) {
+            return null;
+        }
+    }
+
     private static boolean valid(String t, String v) {
         if (v == null) return false;
         return switch (t) {
             case "string" -> true;
             case "bool" -> v.equals("true") || v.equals("false");
+            case "decimal" -> millionths(v) != null;
             case "int","time" -> {
                 try { yield Long.toString(Long.parseLong(v)).equals(v); }
                 catch (NumberFormatException ex) { yield false; }
@@ -102,7 +120,8 @@ public final class Engine {
         };
     }
 
-    private boolean validRule(Rule r) {
+    private boolean validRule(Rule r, String principalType, String resourceType,
+                              Set<String> actions, Map<String,String> fields) {
         if (principalType == null) return true;
         if (!r.action.equals("*") && !actions.contains(r.action)) return false;
         if (!r.kind.equals("*") && !r.kind.equals(resourceType)) return false;
@@ -111,27 +130,35 @@ public final class Engine {
                 if (c.op.equals("rel") && !relations.containsKey(new Key(resourceType,c.right))) return false;
                 continue;
             }
-            String t = typeOf(c.left);
+            String t = typeOf(c.left,principalType,resourceType,fields);
             if (t == null) return false;
             switch (c.op) {
                 case "in","notin":
+                    if (t.equals("decimal")) return false;
                     for (String v : c.right.split(",",-1))
                         if (!(atom(v) || entity(v)) || !valid(t,v)) return false;
                     continue;
+                case "boolean":
+                    if (!(this.principalType.equals("*") && t.equals("bool"))) return false;
+                    break;
                 case "==","!=": break;
                 case "<","<=",">",">=":
-                    if (!t.equals("int") && !t.equals("time")) return false;
+                    if (!t.equals("int") && !t.equals("time") && !t.equals("decimal")) return false;
                     break;
                 default: return false;
             }
-            if (field(c.right) ? !t.equals(typeOf(c.right)) : !valid(t,c.right)) return false;
+            if (field(c.right)) {
+                if (!t.equals(typeOf(c.right,principalType,resourceType,fields))) return false;
+            } else if ((!t.equals("decimal") && c.right.contains(".")) || !valid(t,c.right)) {
+                return false;
+            }
         }
         return true;
     }
 
     private static boolean compare(String a, String op, String b) {
         return switch (op) {
-            case "==" -> a.equals(b);
+            case "==", "boolean" -> a.equals(b);
             case "!=" -> !a.equals(b);
             case "in","notin" -> Arrays.asList(b.split(",")).contains(a) == op.equals("in");
             case "<" -> Long.parseLong(a) < Long.parseLong(b);
@@ -172,6 +199,8 @@ public final class Engine {
         relations = old.relations;
         fields = old.fields;
         actions = old.actions;
+        scopes = old.scopes;
+        roleMembers = old.roleMembers;
         principalType = old.principalType;
         resourceType = old.resourceType;
         tenant = old.tenant;
@@ -257,7 +286,7 @@ public final class Engine {
         return e;
     }
     /**
-     * Compile a v1 or v2 JSON snapshot.
+     * Compile a v1, v2 or v3 JSON snapshot.
      * @param source original JSON document
      * @return immutable engine
      * @throws IllegalArgumentException on invalid input
@@ -265,7 +294,7 @@ public final class Engine {
     public static Engine compileJson(String source) { return JsonSnapshot.compile(source); }
 
     private static final Pattern ATOM = Pattern.compile("[A-Za-z0-9_-]+");
-    private static boolean atom(String s) {
+    static boolean atom(String s) {
         return s != null && ATOM.matcher(s).matches();
     }
 
@@ -362,6 +391,11 @@ public final class Engine {
     }
 
     private static Engine compilePolicy(String policy) {
+        if (BlockPolicy.matches(policy)) {
+            var e = BlockPolicy.compile(policy);
+            e.scopes = Map.copyOf(e.scopes);
+            return e;
+        }
         Engine e = new Engine();
         Set<String> ids = new HashSet<>();
         boolean body = false;
@@ -403,23 +437,76 @@ public final class Engine {
                 } else throw err;
             }
             var rule = new Rule(w[0], w[1], w[2], w[3], tests);
-            if (!e.validRule(rule)) throw err;
+            if (!e.validRule(rule,e.principalType,e.resourceType,e.actions,e.fields)) throw err;
             e.index.computeIfAbsent(new Key(w[2],w[3]), k -> new ArrayList<>()).add(e.rules.size());
             e.rules.add(rule);
         }
-        for (var entry : e.relations.entrySet())
-            if (entry.getValue().isEmpty() && !e.derives.containsKey(entry.getKey()))
-                throw new IllegalArgumentException("invalid schema");
-        for (var types : e.relations.values()) for (String t : types) {
-            var pieces = t.split("#");
-            if (pieces.length == 2 && !e.relations.containsKey(new Key(pieces[0],pieces[1])))
-                throw new IllegalArgumentException("invalid schema");
-        }
+        e.validateGraph();
         if (e.principalType != null) for (Key k : e.plans.keySet()) {
             if (!e.resourceType.equals(kind(k.object)) || !e.relations.containsKey(new Key(e.resourceType,k.relation)))
                 throw new IllegalArgumentException("invalid preparation");
         }
         return e;
+    }
+
+    private void validateGraph() {
+        for (var entry : relations.entrySet())
+            if (entry.getValue().isEmpty() && !derives.containsKey(entry.getKey()))
+                throw new IllegalArgumentException("invalid schema");
+        for (var types : relations.values()) for (String t : types) {
+            var pieces = t.split("#");
+            if (pieces.length == 2 && !relations.containsKey(new Key(pieces[0],pieces[1])))
+                throw new IllegalArgumentException("invalid schema");
+        }
+    }
+
+    static Engine blockGraph(List<String[]> declarations, List<String[]> derivations,
+                             Map<String,Set<String>> roleMembers) {
+        var e = new Engine();
+        e.principalType = "*"; // typed graph, request types are selected from scopes
+        e.scopes = new HashMap<>();
+        e.roleMembers = Map.copyOf(roleMembers);
+        for (String[] w : declarations) {
+            if (!e.declare(w)) throw new IllegalArgumentException("invalid " + w[0] + " declaration: " + w[1]);
+        }
+        for (String[] w : derivations) {
+            if (!e.derivation(w)) throw new IllegalArgumentException("invalid derivation for " + w[1] + "." + w[2]);
+            e.derives.computeIfAbsent(new Key(w[1],w[2]), k -> new ArrayList<>())
+                .add(new Derivation(w[3],w.length == 6 ? w[5] : null));
+        }
+        e.validateGraph();
+        for (Key k : e.plans.keySet())
+            if (!e.relations.containsKey(new Key(kind(k.object),k.relation)))
+                throw new IllegalArgumentException("invalid preparation");
+        return e;
+    }
+
+    void addScope(String principal, String resource, Set<String> verbs, Map<String,String> attrs,
+                  List<BlockPolicy.Policy> selected) {
+        var rules = new ArrayList<Rule>();
+        Map<Key,List<Integer>> index = new HashMap<>();
+        for (var policy : selected) {
+            var r = policy.rule();
+            if (!validRule(r,principal,resource,verbs,attrs))
+                throw new IllegalArgumentException("invalid rule " + r.id + " on line " + policy.line());
+            index.computeIfAbsent(new Key(r.action,r.kind), k -> new ArrayList<>()).add(rules.size());
+            rules.add(normalizeConstants(r,attrs));
+        }
+        scopes.put(new Key(principal,resource),new Scope(attrs,verbs,rules,index));
+    }
+
+    // Validate as Decimal first, then store exact millionths. The comparison
+    // path can use the same canonical signed-integer semantics as Integer.
+    private static Rule normalizeConstants(Rule rule, Map<String,String> attrs) {
+        List<Test> normalized = null;
+        for (int i = 0; i < rule.tests.size(); i++) {
+            Test t = rule.tests.get(i);
+            if (t.left != null && "decimal".equals(attrs.get(t.left)) && !field(t.right)) {
+                if (normalized == null) normalized = new ArrayList<>(rule.tests);
+                normalized.set(i,new Test(t.left,t.op,millionths(t.right)));
+            }
+        }
+        return normalized == null ? rule : new Rule(rule.effect,rule.id,rule.action,rule.kind,normalized);
     }
 
     private void apply(String tuples, boolean remove, Set<Key> touched, BitSet copied) {
@@ -597,15 +684,36 @@ public final class Engine {
         Map<String,Boolean> cache = new HashMap<>();
         String error = null;
         String type = kind(resource);
+        var fields = this.fields;
+        var rules = this.rules;
+        var index = this.index;
         if (principalType != null) {
-            if (!principalType.equals(kind(principal)) || !resourceType.equals(type) || !actions.contains(action))
-                return deny("invalid request");
+            if (scopes.isEmpty()) {
+                if (!principalType.equals(kind(principal)) || !resourceType.equals(type) || !actions.contains(action))
+                    return deny("invalid request");
+            } else {
+                var scope = scopes.get(new Key(kind(principal), type));
+                if (scope == null || !scope.actions.contains(action)) return deny("invalid request");
+                fields = scope.fields;
+                rules = scope.rules;
+                index = scope.index;
+            }
             if (tenant != null) {
                 String x = attrs.get("principal." + tenant);
                 if (x == null || x.isEmpty() || !x.equals(attrs.get("resource." + tenant))) return deny("tenant mismatch");
             }
-            for (var kv : attrs.entrySet())
-                if (fields.containsKey(kv.getKey()) && !valid(fields.get(kv.getKey()),kv.getValue())) return deny("invalid attribute");
+            Map<String,String> normalized = null;
+            for (var kv : attrs.entrySet()) {
+                String declared = fields.get(kv.getKey());
+                if (declared == null) continue;
+                if (declared.equals("decimal")) {
+                    String value = millionths(kv.getValue());
+                    if (value == null) return deny("invalid attribute");
+                    if (normalized == null) normalized = new HashMap<>(attrs);
+                    normalized.put(kv.getKey(),value);
+                } else if (!valid(declared,kv.getValue())) return deny("invalid attribute");
+            }
+            if (normalized != null) attrs = normalized;
         }
         Budget budget = new Budget(limit);
         List<Integer> candidates = new ArrayList<>();
@@ -625,7 +733,10 @@ public final class Engine {
                 if (!budget.spend()) return deny("evaluation limit");
                 if (t.op.equals("or")) { any |= matched; matched = true; continue; }
                 boolean pass;
-                if (t.op.equals("rel")) {
+                if (t.op.equals("role")) {
+                    String role = attrs.get("principal.role");
+                    pass = role != null && roleMembers.get(t.right).contains(role);
+                } else if (t.op.equals("rel")) {
                     pass = cache.computeIfAbsent(t.right, r -> related(principal, r, resource, budget));
                     if (budget.left < 0) return deny("evaluation limit");
                 } else {

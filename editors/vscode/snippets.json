@@ -38,5 +38,38 @@
     "prefix": "prepare",
     "body": "prepare ${1:doc:plan} ${2:viewer} ${3:100000}",
     "description": "Relgate prepare"
+  },
+  "Block schema": {
+    "prefix": "schema-block",
+    "body": [
+      "schema ${1:Billing} {",
+      "\tprincipal ${2:Employee} { role: String }",
+      "\tresource ${3:Invoice} {",
+      "\t\trelations { ${4:viewer}: ${2} }",
+      "\t}",
+      "\tactions ${3} { ${5:read} }",
+      "\tcontext { mfa: Boolean }",
+      "}"
+    ],
+    "description": "Declare principal and resource types, actions and context"
+  },
+  "Block policy": {
+    "prefix": "policy",
+    "body": [
+      "policy ${1:ReadInvoice} {",
+      "\t${2|permit,forbid|} ${3:Employee} to ${4:read} on ${5:Invoice}",
+      "\twhen { principal in resource.${6:viewer} and context.mfa }",
+      "}"
+    ],
+    "description": "Scope a policy to an entity pair and action"
+  },
+  "Block role": {
+    "prefix": "role",
+    "body": [
+      "role ${1:Reviewer} {",
+      "\tpermissions { ${2:Invoice}: [${3:read}] }",
+      "}"
+    ],
+    "description": "Assign a resource action to a role"
   }
 }

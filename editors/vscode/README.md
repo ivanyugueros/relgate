@@ -3,6 +3,36 @@
 Open a `.rg` policy or `.tuples` file for highlighting and snippets. Select
 **Relgate Light** or **Relgate Dark** under **Preferences → Color Theme**.
 
+## Block policies
+
+Type `schema-block` and accept the snippet. Add a `policy` or `role`
+snippet below the schema. Press **Ctrl+Space** on an action, field or
+relation to list matching declarations. Use **Enter** to accept.
+For example, after `principal in resource.` in the following policy,
+the editor suggests `resource.viewer` from the Invoice schema.
+
+```text
+schema Billing {
+    principal Employee { role: String }
+    resource Invoice {
+        relations { viewer: Employee }
+    }
+    actions Invoice { read }
+    context { mfa: Boolean }
+}
+
+policy ReadInvoice {
+    permit Employee to read on Invoice
+    when { principal in resource.viewer and context.mfa }
+}
+```
+
+Open `examples/billing.rg` for several entity types or
+`examples/documents.rg` for usersets and inherited permissions.
+In a role, action suggestions use the resource named before the list.
+
+## Line policies
+
 In a policy with a `schema`, press **Ctrl+Space** after `permit view ` to
 choose a declared action. Use the arrow keys and **Enter** to accept.
 Try the same after `when rel ` for resource relations or after `when `
@@ -10,11 +40,36 @@ for fields. Comparison operands respect field types. For a derivation,
 complete the parent link after `from ` to see links supporting the target.
 
 The Problems panel highlights unknown references, incompatible field
-comparisons and duplicate declarations. The extension reads the current
-document only and never runs workspace code. It shows up to 100 diagnostics
+comparisons and duplicate declarations. Analysis reads the current
+document only and runs entirely in memory. It shows up to 100 diagnostics
 and skips schema analysis for tuple files, untyped policies and documents
 over 524,288 UTF-16 code units. Use `relgate validate -policy policy.rg`
 for full validation, including syntax and literal values.
+
+## Format Document
+
+For trusted VS Code workspaces, set `relgate.formatterPath` in your
+**User Settings** to the absolute path of a trusted Relgate CLI binary.
+The extension ignores workspace overrides. **Format Document** pipes
+the current buffer to `relgate fmt -policy -` without using a shell.
+A failed command leaves the document unchanged.
+
+## Language server
+
+Other editors can launch the standalone server with Node.js 20+.
+Set the client language ID to `relgate` for `.rg` files and use stdio.
+The server supports full document sync, diagnostics and completion.
+No package install or CLI is needed for these features. From the repository
+root, choose the first command for analysis or the second to add formatting.
+
+```sh
+node editors/vscode/server.js
+node editors/vscode/server.js --formatter "$PWD/build/bin/relgate"
+```
+
+The optional formatter uses the same standard-input interface as VS Code.
+The server accepts LSP messages up to 8 MiB with UTF-16 position offsets.
+The VS Code extension uses this same analyzer directly.
 
 ## Development
 

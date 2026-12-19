@@ -7,13 +7,14 @@ pub(super) struct Schema {
     actions: HashSet<String>,
     fields: HashMap<String, String>,
     tenant: String,
-    relations: HashMap<(String, String), HashSet<String>>,
+    relations: Arc<HashMap<EdgeKey, HashSet<String>>>,
 }
 fn kind(v: &str) -> &str {
     v.split(':').next().unwrap()
 }
 fn valid(t: &str, v: &str) -> bool {
     match t {
+        "decimal" => blocks::decimal(v).is_some(),
         "bool" => matches!(v, "true" | "false"),
         "int" | "time" => v.parse::<i64>().is_ok_and(|n| n.to_string() == v),
         "string" | "" => true,
@@ -21,6 +22,38 @@ fn valid(t: &str, v: &str) -> bool {
     }
 }
 impl Schema {
+    // A block plan validates tuples against all declared relations, while
+    // request validation always uses one concrete principal/resource pair.
+    pub fn graph_only(tenant: String) -> Self {
+        Self {
+            principal: "*".into(),
+            resource: "*".into(),
+            tenant,
+            ..Self::default()
+        }
+    }
+
+    pub fn pair(&self, principal: &str, resource: &str, actions: &HashSet<String>) -> Self {
+        Self {
+            principal: principal.to_owned(),
+            resource: resource.to_owned(),
+            actions: actions.clone(),
+            relations: Arc::clone(&self.relations),
+            tenant: self.tenant.clone(),
+            ..Self::default()
+        }
+    }
+
+    pub fn add_fields(&mut self, prefix: &str, fields: &HashMap<String, String>) {
+        for (name, ty) in fields {
+            self.fields.insert(format!("{prefix}.{name}"), ty.clone());
+        }
+    }
+
+    pub fn is_decimal(&self, name: &str) -> bool {
+        self.fields.get(name).is_some_and(|ty| ty == "decimal")
+    }
+
     pub fn typed(&self) -> bool {
         !self.principal.is_empty()
     }
@@ -47,8 +80,7 @@ impl Schema {
                     .insert(name.to_string(), t.to_string())
                     .is_none()
             }
-            ["computed", k, r] if atom(k) && atom(r) => self
-                .relations
+            ["computed", k, r] if atom(k) && atom(r) => Arc::make_mut(&mut self.relations)
                 .insert((k.to_string(), r.to_string()), HashSet::new())
                 .is_none(),
             ["relation", k, r, types @ ..] if atom(k) && atom(r) && !types.is_empty() => {
@@ -56,8 +88,7 @@ impl Schema {
                 types.iter().all(|s| {
                     (atom(s) || s.split_once('#').is_some_and(|(a, b)| atom(a) && atom(b)))
                         && set.insert(s.to_string())
-                }) && self
-                    .relations
+                }) && Arc::make_mut(&mut self.relations)
                     .insert((k.to_string(), r.to_string()), set)
                     .is_none()
             }
@@ -66,6 +97,9 @@ impl Schema {
     }
     fn types(&self, k: &str, r: &str) -> Option<&HashSet<String>> {
         self.relations.get(&(k.into(), r.into()))
+    }
+    pub fn has_relation(&self, kind: &str, name: &str) -> bool {
+        self.types(kind, name).is_some()
     }
     pub fn preparable(&self, obj: &str, r: &str) -> bool {
         !self.typed() || kind(obj) == self.resource && self.types(&self.resource, r).is_some()
@@ -118,7 +152,8 @@ impl Schema {
         (r.action == "*" || self.actions.contains(&r.action))
             && (r.kind == "*" || r.kind == self.resource)
             && r.tests.iter().all(|c| match c {
-                Test::Or => true,
+                Test::Or | Test::Role(_) => true,
+                Test::Boolean(name) => self.typ(name) == "bool",
                 Test::Rel(rel) => self.types(&self.resource, rel).is_some(),
                 Test::Compare(a, op, b) => {
                     let t = self.typ(a);
@@ -127,15 +162,16 @@ impl Schema {
                     }
                     match op.as_str() {
                         "in" | "notin" => {
-                            b.split(',').all(|v| (atom(v) || entity(v)) && valid(&t, v))
+                            t != "decimal"
+                                && b.split(',').all(|v| (atom(v) || entity(v)) && valid(&t, v))
                         }
                         "==" | "!=" | "<" | "<=" | ">" | ">=" => {
                             (matches!(op.as_str(), "==" | "!=")
-                                || matches!(t.as_str(), "int" | "time"))
+                                || matches!(t.as_str(), "int" | "time" | "decimal"))
                                 && if field(b) {
                                     self.typ(b) == t
                                 } else {
-                                    valid(&t, b)
+                                    (t == "decimal" || atom(b) || entity(b)) && valid(&t, b)
                                 }
                         }
                         _ => false,

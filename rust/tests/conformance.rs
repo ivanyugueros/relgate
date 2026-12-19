@@ -10,7 +10,10 @@ fn conformance() {
         let compiled = if let Some(doc) = w[0].strip_prefix("json:") {
             Engine::compile_json(doc)
         } else {
-            Engine::compile(&w[0].replace(';', "\n"), &w[1].replace(';', "\n"))
+            Engine::compile(
+                &w[0].replace('~', "|").replace(';', "\n"),
+                &w[1].replace(';', "\n"),
+            )
         };
         let got = match compiled {
             Err(e) => format!("reject|||{e}"),
@@ -152,5 +155,20 @@ fn prepared_updates() {
                 }
             }
         }
+    }
+}
+
+#[test]
+fn invalid_blocks() {
+    for (i, line) in std::fs::read_to_string("../tests/invalid-blocks.txt")
+        .unwrap()
+        .lines()
+        .enumerate()
+    {
+        assert!(
+            Engine::compile(line, "").is_err(),
+            "accepted invalid block line {}: {line}",
+            i + 1
+        );
     }
 }
