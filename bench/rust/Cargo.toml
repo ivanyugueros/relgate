@@ -6,4 +6,4 @@ publish = false
 
 [dependencies]
 relgate = { path = "../../rust" }
-cedar-policy = { version = "=4.4.2", default-features = false }
+cedar-policy = { version = "=4.16.0", default-features = false }
